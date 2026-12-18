@@ -66,7 +66,7 @@ section.tab{display:none}section.tab.active{display:block}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v6 charts</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -456,7 +456,7 @@ window.addEventListener("beforeinstallprompt", e => {
 $("install").onclick = async () => { if (deferredPrompt) {
   deferredPrompt.prompt(); await deferredPrompt.userChoice;
   deferredPrompt = null; $("install").hidden = true; } };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r=>r.update());
 </script>
 </body>
 </html>
