@@ -51,6 +51,9 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
 <button id="login">Sign in with Google</button>
+<button id="install" hidden style="background:var(--blue);margin-left:8px">Install app</button>
+<p class="mut">After sign-in you'll see: today's calories + macros, Log food, and Breakfast / Lunch / Dinner / Snacks sections — all live from your sheet.</p>
+<p class="mut">To install: Samsung Chrome ⋮ menu → <b>Install app</b> (or Add to Home screen). iPhone/iPad: Safari Share → Add to Home Screen. Mac: Chrome install icon in address bar.</p>
 <p class="mut" id="status"></p>
 </div>
 <div id="app" hidden>
@@ -147,6 +150,9 @@ $("login").onclick = () => {
 };
 $("add").onclick = () => addFood().catch(e => alert(e.message));
 $("refresh").onclick = () => load().catch(e => alert(e.message));
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("install").hidden=false;});
+$("install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("install").hidden=true;}};
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
