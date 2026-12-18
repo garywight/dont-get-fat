@@ -11,52 +11,84 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Roboto:wght@400;500;700&display=swap');
-body{background:linear-gradient(180deg,#f4f8fc,#fff 320px)}
-header{background:var(--navy);color:#fff;border-bottom:4px solid #f5a623;padding:16px 20px}
-header img{border-radius:14px;background:#fff;padding:4px}
-header h1{font-family:Archivo,sans-serif;font-weight:900;letter-spacing:.5px;text-transform:uppercase}
-.card{box-shadow:0 6px 24px rgba(13,42,74,.08);border-radius:18px;background:#fff}
-.big{font-family:Archivo,sans-serif;font-weight:900;font-size:56px}
-.bar{height:16px;border-radius:8px}.bar>div{border-radius:8px;transition:width .6s}
-.stat{background:#f4f8fc;border:0;text-align:center}
-.stat b{font-family:Archivo,sans-serif}
-button{font-family:Archivo,sans-serif;font-weight:700;letter-spacing:.4px}
-button:active{transform:scale(.98)}
-h2{font-family:Archivo,sans-serif;text-transform:uppercase;letter-spacing:.6px;font-size:15px}
+:root{--navy:#0d2a4a;--blue:#1f6fd6;--amber:#f5a623;--mut:#5a6b7d;--line:#d7e1ec;--good:#0d8a43;--bad:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:Roboto,system-ui,sans-serif;color:var(--navy);
+ background:linear-gradient(180deg,#f4f8fc,#fff 320px);min-height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--navy);
+ color:#fff;border-bottom:4px solid var(--amber);position:sticky;top:0;z-index:20}
+header img{width:52px;height:52px;border-radius:14px;background:#fff;padding:4px}
+header h1{font-family:Archivo,sans-serif;font-weight:900;letter-spacing:.5px;
+ text-transform:uppercase;font-size:22px;margin:0;flex:1}
+#refreshBtn{background:transparent;border:2px solid #fff;color:#fff;border-radius:10px;
+ padding:8px 14px;font-size:14px}
+main{max-width:900px;margin:0 auto;padding:16px 16px 96px}
+.card{border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;
+ background:#fff;box-shadow:0 6px 24px rgba(13,42,74,.08)}
+.big{font-family:Archivo,sans-serif;font-weight:900;font-size:56px;line-height:1}
+.mut{color:var(--mut);font-size:14px}
+.bar{height:16px;background:#e8eff7;border-radius:8px;overflow:hidden;margin:10px 0}
+.bar>div{height:100%;background:var(--blue);border-radius:8px;transition:width .6s}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:#f4f8fc;border-radius:12px;padding:10px;text-align:center}
+.stat b{font-family:Archivo,sans-serif;font-size:20px;display:block}
+h2{font-family:Archivo,sans-serif;text-transform:uppercase;letter-spacing:.6px;
+ font-size:15px;margin:0 0 10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;
+ padding:8px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
-
-:root{--navy:#0d2a4a;--blue:#1f6fd6;--bg:#fff;--mut:#5a6b7d;--line:#d7e1ec;--good:#0d8a43;--bad:#c0392b}
-*{box-sizing:border-box}body{margin:0;font-family:Roboto,system-ui,sans-serif;color:var(--navy);background:var(--bg)}
-header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:3px solid var(--navy)}
-header img{width:52px;height:52px}header h1{font-size:22px;margin:0}
-main{max-width:760px;margin:0 auto;padding:16px}
-.card{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-.big{font-size:44px;font-weight:700}.mut{color:var(--mut);font-size:14px}
-.bar{height:12px;background:#e8eff7;border-radius:6px;overflow:hidden;margin:10px 0}
-.bar>div{height:100%;background:var(--blue)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.stat{border:1px solid var(--line);border-radius:12px;padding:10px}
-.stat b{font-size:20px;display:block}
-h2{font-size:17px;margin:18px 0 8px}
-.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
-button{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer}
+button{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:12px 18px;
+ font-size:16px;cursor:pointer;font-family:Archivo,sans-serif;font-weight:700;letter-spacing:.4px}
+button:active{transform:scale(.98)}
 input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%}
 .form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}
 @media(max-width:560px){.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-family:Archivo,sans-serif;text-transform:uppercase;font-size:12px;letter-spacing:.5px;
+ color:var(--mut);text-align:left;padding:6px 4px;border-bottom:2px solid var(--line)}
+td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num,th.num{text-align:right}
+tr:last-child td{border-bottom:0}
+.qty{width:72px;text-align:center;padding:6px}
+canvas{width:100%;height:220px;display:block}
+nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--navy);
+ display:flex;overflow-x:auto;padding-bottom:env(safe-area-inset-bottom)}
+nav#tabs button{flex:1;background:transparent;border-radius:0;padding:12px 6px;
+ font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#b9cadd;white-space:nowrap}
+nav#tabs button.active{color:#fff;box-shadow:inset 0 3px 0 var(--amber)}
+section.tab{display:none}section.tab.active{display:block}
+.pill{display:inline-block;background:#e8eff7;border-radius:999px;padding:2px 10px;
+ font-size:13px;margin-left:6px}
+@media(min-width:760px){main{padding-bottom:40px}
+ nav#tabs{position:sticky;top:84px;bottom:auto;border-radius:0 0 14px 14px}
+ nav#tabs button{font-size:13px;padding:14px 6px}}
 </style>
 </head>
 <body>
-<header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1></header>
+<header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
+<button id="refreshBtn" hidden>Refresh</button></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
 <button id="login">Sign in with Google</button>
 <button id="install" hidden style="background:var(--blue);margin-left:8px">Install app</button>
-<p class="mut">After sign-in you'll see: today's calories + macros, Log food, and Breakfast / Lunch / Dinner / Snacks sections — all live from your sheet.</p>
+<p class="mut">After sign-in: Today, Diary, Charts, Exercise, Sleep, Library and Settings — every section of your sheet, live.</p>
 <p class="mut">To install: Samsung Chrome ⋮ menu → <b>Install app</b> (or Add to Home screen). iPhone/iPad: Safari Share → Add to Home Screen. Mac: Chrome install icon in address bar.</p>
 <p class="mut" id="status"></p>
 </div>
+
 <div id="app" hidden>
+<nav id="tabs">
+<button data-tab="today" class="active">Today</button>
+<button data-tab="diary">Diary</button>
+<button data-tab="charts">Charts</button>
+<button data-tab="exercise">Exercise</button>
+<button data-tab="sleep">Sleep</button>
+<button data-tab="library">Library</button>
+<button data-tab="settings">Settings</button>
+</nav>
+
+<section class="tab active" id="tab-today">
 <div class="card">
 <div class="mut">Today's calories</div>
 <div class="big" id="cal">—</div>
@@ -64,30 +96,64 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
 <div class="bar"><div id="calBar" style="width:0%"></div></div>
 <div class="grid" id="stats"></div>
 </div>
+<div class="card"><h2>Today's metrics</h2><div id="metrics"></div></div>
+</section>
+
+<section class="tab" id="tab-diary">
 <div class="card">
-<h2 style="margin-top:0">Log food</h2>
+<h2>Log food</h2>
 <div class="form">
-<input id="food" list="library" placeholder="Food (from your Library)" autocomplete="off">
-<datalist id="library"></datalist>
+<input id="food" list="libraryList" placeholder="Food (from your Library)" autocomplete="off">
+<datalist id="libraryList"></datalist>
 <input id="qty" type="number" step="any" value="1" aria-label="Quantity">
 <select id="meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option></select>
 <button id="add">Add to Food Diary</button>
 </div>
-<p class="mut">Writes to the Food Diary; your Apps Script syncs the Food Log instantly. New foods not in the Library: ask TARS.</p>
+<p class="mut">Writes to the Food Diary; your Apps Script syncs the Food Log instantly. Edit any quantity below and it syncs too. New foods not in the Library: ask TARS.</p>
 </div>
 <div id="meals"></div>
-<button id="refresh">Refresh</button>
+</section>
+
+<section class="tab" id="tab-charts">
+<div class="grid" id="kpis" style="margin-bottom:14px"></div>
+<div class="card"><h2>Calories — last 10 days</h2><canvas id="calChart"></canvas></div>
+<div class="card"><h2>Weight (lb) — last 30 weigh-ins</h2><canvas id="wtChart"></canvas></div>
+</section>
+
+<section class="tab" id="tab-exercise">
+<div class="grid" id="exSummary" style="margin-bottom:14px"></div>
+<div class="card"><h2>Workouts</h2><div id="exerciseList"></div></div>
+</section>
+
+<section class="tab" id="tab-sleep">
+<div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
+</section>
+
+<section class="tab" id="tab-library">
+<div class="card"><h2>Food Library</h2>
+<input id="libSearch" type="search" placeholder="Search foods…" autocomplete="off">
+<div id="libraryList2" style="margin-top:8px"></div></div>
+</section>
+
+<section class="tab" id="tab-settings">
+<div class="card"><h2>Targets &amp; settings</h2><div id="settingsList"></div>
+<p class="mut">Read-only here — change targets in the sheet's Settings tab (or ask TARS).</p></div>
+</section>
 </div>
 </main>
 <script>
 const CONFIG = {
-  // Paste your Google OAuth Web client ID here (see README).
   clientId: "285607087423-56rblo9tv8dcvsnbfjcngo26kcfck02j.apps.googleusercontent.com",
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
-let token = null, library = [];
+let token = null, library = [], calSeries = [], wtSeries = [];
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g,""));
+  return isNaN(n) ? 0 : n; };
+
 async function api(path, opts={}) {
   const r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" +
     CONFIG.spreadsheetId + path, {...opts, headers:{
@@ -95,64 +161,225 @@ async function api(path, opts={}) {
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
-const get = range => api("/values/" + encodeURIComponent(range))
-  .then(d => d.values || []);
-async function load() {
-  const [diary, lib] = await Promise.all([
-    get("'Food Diary'!A1:H46"), get("'Food Library'!A2:J500")]);
-  library = lib;
-  $("library").innerHTML = lib.map(r =>
-    `<option value="${r[0].replace(/"/g,'&quot;')}">`).join("");
-  const cal = diary[1][1], target = diary[1][2], left = diary[1][3];
-  $("cal").textContent = Number(cal).toLocaleString();
+async function batchGet(ranges) {
+  const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
+  const d = await api("/values:batchGet?" + q);
+  return (d.valueRanges || []).map(v => v.values || []);
+}
+async function put(range, values) {
+  return api("/values/" + encodeURIComponent(range) + "?valueInputOption=USER_ENTERED",
+    {method:"PUT", body: JSON.stringify({range, values})});
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav#tabs button").forEach(x =>
+    x.classList.toggle("active", x === b));
+  document.querySelectorAll("section.tab").forEach(s =>
+    s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "charts") drawCharts();
+  window.scrollTo({top:0});
+});
+
+/* ---------- renderers ---------- */
+function renderToday(diary, today) {
+  const cal = diary[1]?.[1] ?? 0, target = diary[1]?.[2] ?? "", left = diary[1]?.[3] ?? "";
+  $("cal").textContent = num(cal).toLocaleString();
   $("calSub").textContent = `${target} • ${left}`;
-  const t = parseInt(String(target).replace(/[^0-9]/g,"")) || 1950;
-  $("calBar").style.width = Math.min(100, cal/t*100) + "%";
-  $("calBar").style.background = cal > t ? "var(--bad)" : "var(--blue)";
-  $("stats").innerHTML = (diary[2]||[]).map(s =>
-    `<div class="stat"><b>${s.split(" ").slice(1).join(" ")||s}</b>${s.split(" ")[0]}</div>`).join("");
+  const t = num(target) || 1950;
+  $("calBar").style.width = Math.min(100, num(cal)/t*100) + "%";
+  $("calBar").style.background = num(cal) > t ? "var(--bad)" : "var(--blue)";
+  $("stats").innerHTML = (diary[2]||[]).filter(Boolean).map(s =>
+    `<div class="stat"><b>${esc(s.split(" ").slice(1).join(" ")||s)}</b>${esc(s.split(" ")[0])}</div>`).join("");
+  const rows = today.slice(1).filter(r => r[0]);
+  $("metrics").innerHTML = rows.length ?
+    `<table><tr><th>Metric</th><th class="num">Today</th><th class="num">Target</th><th class="num">Remaining</th></tr>` +
+    rows.map(r => `<tr><td>${esc(r[0])}${r[4]?`<div class="mut">${esc(r[4])}</div>`:""}</td>
+      <td class="num"><b>${esc(r[1]??"")}</b></td><td class="num">${esc(r[2]??"")}</td>
+      <td class="num">${esc(r[3]??"")}</td></tr>`).join("") + `</table>`
+    : `<div class="mut">No metrics yet today.</div>`;
+}
+function renderDiary(diary) {
   $("meals").innerHTML = Object.entries(SECTIONS).map(([meal,[a,b]]) => {
-    const items = diary.slice(a-1,b).filter(r => r[0]);
-    const total = diary[b] ? diary[b][3] : "";
-    return `<div class="card"><h2 style="margin-top:0">${meal} <span class="mut">${total||0} cal</span></h2>` +
-      (items.length ? items.map(r =>
-        `<div class="row"><span>${r[0]} <span class="mut">× ${r[1]||""} ${r[2]||""}</span></span><b>${r[3]||0}</b></div>`).join("")
+    const items = [];
+    for (let r=a; r<=b; r++) { const row = diary[r-1];
+      if (row && row[0]) items.push({row:r, data:row}); }
+    const total = diary[b]?.[3] ?? 0;
+    return `<div class="card"><h2>${meal}<span class="pill">${esc(total)} cal</span></h2>` +
+      (items.length ? items.map(({row,data:r}) =>
+        `<div class="row"><span>${esc(r[0])}<div class="mut">${esc(r[2]||"")} • P ${esc(r[4]||0)}g • C ${esc(r[5]||0)}g • F ${esc(r[6]||0)}g</div></span>
+         <span><input class="qty" type="number" step="any" min="0" value="${esc(r[1]??1)}"
+           data-row="${row}" aria-label="Quantity for ${esc(r[0])}"> <b>${esc(r[3]||0)}</b></span></div>`).join("")
         : `<div class="mut">Nothing yet</div>`) + `</div>`;
   }).join("");
+  document.querySelectorAll(".qty").forEach(inp => inp.onchange = async () => {
+    inp.disabled = true;
+    try { await put(`'Food Diary'!B${inp.dataset.row}`, [[inp.value]]);
+      setTimeout(load, 1200); }
+    catch(e) { alert(e.message); inp.disabled = false; }
+  });
+}
+function renderKpis(kpi) {
+  const [labels=[], values=[], subs=[]] = kpi;
+  $("kpis").innerHTML = labels.map((l,i) => l ?
+    `<div class="stat"><b>${esc(values[i]??"—")}</b>${esc(l)}
+     <div class="mut">${esc(subs[i]??"")}</div></div>` : "").join("");
+}
+function setupCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 220;
+  cv.width = w*dpr; cv.height = h*dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr,dpr);
+  ctx.font = "11px Roboto"; ctx.fillStyle = "#5a6b7d";
+  return {ctx, w, h, padL:44, padB:26, padT:12, padR:10};
+}
+function drawBars() {
+  const cv = $("calChart"); if (!cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
+  const data = calSeries; if (!data.length) return;
+  const max = Math.max(1950, ...data.map(d => d.v)) * 1.1;
+  const iw = w-padL-padR, ih = h-padT-padB, bw = iw/data.length;
+  const y1950 = padT + ih - 1950/max*ih;
+  ctx.strokeStyle = "#f5a623"; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(padL,y1950); ctx.lineTo(w-padR,y1950); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillText("1,950", 4, y1950+3);
+  data.forEach((d,i) => {
+    const bh = d.v/max*ih, x = padL + i*bw + 3;
+    ctx.fillStyle = d.v > 1950 ? "#c0392b" : "#1f6fd6";
+    ctx.fillRect(x, padT+ih-bh, bw-6, bh);
+    ctx.fillStyle = "#5a6b7d";
+    if (d.v) ctx.fillText(d.v.toLocaleString(), x, padT+ih-bh-4);
+    ctx.fillText(d.label, x, h-8);
+  });
+}
+function drawLine() {
+  const cv = $("wtChart"); if (!cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
+  const data = wtSeries; if (data.length < 2) {
+    ctx.fillText("Not enough weigh-ins yet.", padL, padT+20); return; }
+  const vals = data.map(d => d.v);
+  let min = Math.min(175, ...vals), max = Math.max(...vals);
+  const span = Math.max(2, max-min); min -= span*.1; max += span*.1;
+  const iw = w-padL-padR, ih = h-padT-padB;
+  const X = i => padL + i/(data.length-1)*iw;
+  const Y = v => padT + ih - (v-min)/(max-min)*ih;
+  ctx.strokeStyle = "#f5a623"; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(padL,Y(175)); ctx.lineTo(w-padR,Y(175)); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillText("175 goal", 2, Y(175)+3);
+  ctx.fillText(max.toFixed(1), 8, padT+8); ctx.fillText(min.toFixed(1), 8, padT+ih);
+  ctx.strokeStyle = "#1f6fd6"; ctx.lineWidth = 2.5; ctx.beginPath();
+  data.forEach((d,i) => i ? ctx.lineTo(X(i),Y(d.v)) : ctx.moveTo(X(i),Y(d.v)));
+  ctx.stroke(); ctx.lineWidth = 1;
+  ctx.fillStyle = "#0d2a4a";
+  data.forEach((d,i) => { ctx.beginPath(); ctx.arc(X(i),Y(d.v),3,0,7); ctx.fill(); });
+  ctx.fillStyle = "#5a6b7d";
+  ctx.fillText(data[0].label, padL, h-8);
+  const last = data[data.length-1];
+  ctx.fillText(last.label + " • " + last.v + " lb", w-padR-110, h-8);
+}
+function drawCharts(){ drawBars(); drawLine(); }
+window.addEventListener("resize", () => {
+  if ($("tab-charts").classList.contains("active")) drawCharts(); });
+
+function renderExercise(rows) {
+  const data = rows.filter(r => r[2]);
+  const tot = k => data.reduce((s,r) => s + num(r[k]), 0);
+  $("exSummary").innerHTML =
+    [["Workouts shown", data.length],["Minutes", tot(3).toLocaleString()],
+     ["Miles", tot(4).toFixed(2)],["Calories", tot(5).toLocaleString()]]
+    .map(([l,v]) => `<div class="stat"><b>${v}</b>${l}</div>`).join("");
+  $("exerciseList").innerHTML = data.length ?
+    `<table><tr><th>Date</th><th>Activity</th><th class="num">Min</th><th class="num">Mi</th><th class="num">Cal</th><th class="num">HR</th></tr>` +
+    data.map(r => `<tr><td>${esc(r[0])}<div class="mut">${esc(r[1]||"")}</div></td>
+      <td>${esc(r[2])}${r[6]?`<span class="pill">${esc(r[6])}</span>`:""}</td>
+      <td class="num">${esc(r[3]||"")}</td><td class="num">${esc(r[4]||"")}</td>
+      <td class="num"><b>${esc(r[5]||"")}</b></td><td class="num">${esc(r[7]||"")}</td></tr>`).join("") + `</table>`
+    : `<div class="mut">No workouts logged.</div>`;
+}
+function renderSleep(rows) {
+  const data = rows.filter(r => r[0] && (r[4] || r[3]));
+  $("sleepList").innerHTML = data.length ?
+    `<table><tr><th>Woke</th><th class="num">Asleep</th><th class="num">REM</th><th class="num">Core</th><th class="num">Deep</th><th class="num">Eff.</th></tr>` +
+    data.map(r => `<tr><td>${esc(r[0])}<div class="mut">${esc(r[1]||"")}–${esc(r[2]||"")}</div></td>
+      <td class="num"><b>${esc(r[4]||"")}h</b></td><td class="num">${esc(r[5]||"")}</td>
+      <td class="num">${esc(r[6]||"")}</td><td class="num">${esc(r[7]||"")}</td>
+      <td class="num">${esc(r[10]||"")}</td></tr>`).join("") + `</table>`
+    : `<div class="mut">No sleep logged.</div>`;
+}
+function renderLibrary(filter="") {
+  const f = filter.trim().toLowerCase();
+  const data = library.filter(r => r[0] && (!f || r[0].toLowerCase().includes(f)));
+  $("libraryList2").innerHTML = data.length ?
+    `<table><tr><th>Food</th><th>Serving</th><th class="num">Cal</th><th class="num">Protein</th><th class="num">Caff.</th></tr>` +
+    data.slice(0,200).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1]||"")}</td>
+      <td class="num"><b>${esc(r[2]||"")}</b></td><td class="num">${esc(r[3]||"")}g</td>
+      <td class="num">${esc(r[9]||0)}mg</td></tr>`).join("") + `</table>` +
+    (data.length > 200 ? `<p class="mut">Showing 200 of ${data.length} — search to narrow.</p>` : "")
+    : `<div class="mut">No foods match.</div>`;
+}
+function renderSettings(rows) {
+  const data = rows.filter(r => r[0]);
+  $("settingsList").innerHTML = data.length ?
+    `<table><tr><th>Setting</th><th>Value</th></tr>` +
+    data.map(r => `<tr><td>${esc(r[0])}${r[2]?`<div class="mut">${esc(r[2])}</div>`:""}</td>
+      <td><b>${esc(r[1]??"")}</b></td></tr>`).join("") + `</table>`
+    : `<div class="mut">No settings found.</div>`;
+}
+
+/* ---------- load ---------- */
+async function load() {
+  const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings] =
+    await batchGet([
+      "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
+      "Charts!A3:M5", "Charts!AC2:AD11", "'Daily Summary'!A2:B400",
+      "'Exercise Log'!A2:L15", "Sleep!A2:S10", "Settings!A2:C20"]);
+  library = lib.filter(r => r[0]);
+  $("libraryList").innerHTML = library.map(r =>
+    `<option value="${esc(r[0])}">`).join("");
+  renderToday(diary, today);
+  renderDiary(diary);
+  renderKpis(kpi);
+  calSeries = helper.filter(r => r[0]).map(r => ({
+    label: String(r[0]).replace(/\/\d{4}$/, ""), v: num(r[1]) }));
+  wtSeries = daily.filter(r => r[0] && num(r[1]) > 0)
+    .slice(-30).map(r => ({ label: String(r[0]).slice(5), v: num(r[1]) }));
+  renderExercise(exercise);
+  renderSleep(sleep);
+  renderLibrary($("libSearch").value);
+  renderSettings(settings);
+  if ($("tab-charts").classList.contains("active")) drawCharts();
 }
 async function addFood() {
   const food = $("food").value.trim(), qty = $("qty").value || 1, meal = $("meal").value;
   if (!food) return;
-  const diary = await get("'Food Diary'!A1:A46");
+  const [diary] = await batchGet(["'Food Diary'!A1:A46"]);
   const [a,b] = SECTIONS[meal];
   let slot = -1;
   for (let r=a; r<=b; r++) if (!diary[r-1] || !diary[r-1][0]) { slot=r; break; }
   if (slot < 0) { alert(meal + " is full (8 slots)."); return; }
-  await api("/values/" + encodeURIComponent(`'Food Diary'!A${slot}:B${slot}`) +
-    "?valueInputOption=USER_ENTERED", {method:"PUT",
-    body: JSON.stringify({range:`'Food Diary'!A${slot}:B${slot}`, values:[[food, qty]]})});
+  await put(`'Food Diary'!A${slot}:B${slot}`, [[food, qty]]);
   $("food").value = "";
   setTimeout(load, 1200); // let Apps Script sync settle
 }
 $("login").onclick = () => {
-  if (CONFIG.clientId.startsWith("PASTE")) {
-    $("status").textContent = "Setup needed: add the Google OAuth client ID (see README).";
-    return;
-  }
   google.accounts.oauth2.initTokenClient({
     client_id: CONFIG.clientId,
     scope: "https://www.googleapis.com/auth/spreadsheets",
     callback: async resp => {
+      if (!resp.access_token) { $("status").textContent = "Sign-in failed — try again."; return; }
       token = resp.access_token;
-      $("signin").hidden = true; $("app").hidden = false;
+      $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
       try { await load(); } catch(e) { alert(e.message); }
     }}).requestAccessToken();
 };
 $("add").onclick = () => addFood().catch(e => alert(e.message));
-$("refresh").onclick = () => load().catch(e => alert(e.message));
-let deferredPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("install").hidden=false;});
-$("install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("install").hidden=true;}};
+$("refreshBtn").onclick = () => load().catch(e => alert(e.message));
+$("libSearch").oninput = e => renderLibrary(e.target.value);
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); deferredPrompt = e; $("install").hidden = false; });
+$("install").onclick = async () => { if (deferredPrompt) {
+  deferredPrompt.prompt(); await deferredPrompt.userChoice;
+  deferredPrompt = null; $("install").hidden = true; } };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
