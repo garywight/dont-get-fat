@@ -66,7 +66,7 @@ section.tab{display:none}section.tab.active{display:block}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v7 auto-signin</span></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v8 stay-signed-in</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -437,29 +437,50 @@ async function addFood() {
   setTimeout(load, 1200); // let Apps Script sync settle
 }
 let tokenClient = null;
+async function enterApp() {
+  $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
+  $("status").textContent = "";
+  try { await load(); } catch(e) {
+    // Stored token rejected (expired/revoked): clear it and ask for one tap.
+    localStorage.removeItem("dgf_token"); localStorage.removeItem("dgf_token_exp");
+    $("signin").hidden = false; $("app").hidden = true; $("refreshBtn").hidden = true;
+    $("login").textContent = "Tap to reconnect";
+    $("status").textContent = "Session expired — one tap reconnects, no password.";
+  }
+}
 function initAuth() {
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: CONFIG.clientId,
     scope: "https://www.googleapis.com/auth/spreadsheets",
     callback: async resp => {
-      if (!resp.access_token) { $("status").textContent = "Sign-in failed — try again."; return; }
-      localStorage.setItem("dgf_signed_in", "1");
+      if (!resp.access_token) { $("status").textContent = "Sign-in failed — tap again."; return; }
       token = resp.access_token;
-      $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
-      try { await load(); } catch(e) { alert(e.message); }
-    }});
+      // Google access tokens last ~1 hour. Cache token+expiry on this device so
+      // reopening the app within that window needs no sign-in at all. (GIS
+      // requires a user tap to mint a new token; it cannot do it silently
+      // on launch, so after expiry it is one tap with no account chooser.)
+      localStorage.setItem("dgf_signed_in", "1");
+      localStorage.setItem("dgf_token", token);
+      localStorage.setItem("dgf_token_exp", String(Date.now() + ((resp.expires_in || 3600) - 120) * 1000));
+      enterApp();
+    },
+    error_callback: () => { $("status").textContent = "Sign-in popup was blocked or closed — tap again."; }});
 }
-$("login").onclick = () => { if (!tokenClient) initAuth(); tokenClient.requestAccessToken(); };
-// Auto sign-in on launch if Gary has consented before (silent token refresh).
+$("login").onclick = () => {
+  if (!tokenClient) initAuth();
+  // prompt:"" skips account chooser/consent for a returning user.
+  tokenClient.requestAccessToken({prompt: localStorage.getItem("dgf_signed_in") ? "" : "consent"});
+};
 window.addEventListener("load", () => {
+  const saved = localStorage.getItem("dgf_token");
+  const exp = Number(localStorage.getItem("dgf_token_exp") || 0);
+  if (saved && exp > Date.now()) { token = saved; enterApp(); return; }
+  if (localStorage.getItem("dgf_signed_in")) {
+    $("login").textContent = "Tap to reconnect";
+    $("status").textContent = "Welcome back — one tap reconnects, no password.";
+  }
   const t = setInterval(() => {
-    if (window.google && google.accounts) {
-      clearInterval(t); initAuth();
-      if (localStorage.getItem("dgf_signed_in")) {
-        $("status").textContent = "Signing you in…";
-        tokenClient.requestAccessToken({prompt: ""});
-      }
-    }
+    if (window.google && google.accounts) { clearInterval(t); initAuth(); }
   }, 200);
   setTimeout(() => clearInterval(t), 8000);
 });
