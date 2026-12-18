@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2a4a">
+<title>Don't Get Fat!</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--navy:#0d2a4a;--blue:#1f6fd6;--bg:#fff;--mut:#5a6b7d;--line:#d7e1ec;--good:#0d8a43;--bad:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:Roboto,system-ui,sans-serif;color:var(--navy);background:var(--bg)}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:3px solid var(--navy)}
+header img{width:52px;height:52px}header h1{font-size:22px;margin:0}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.big{font-size:44px;font-weight:700}.mut{color:var(--mut);font-size:14px}
+.bar{height:12px;background:#e8eff7;border-radius:6px;overflow:hidden;margin:10px 0}
+.bar>div{height:100%;background:var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat b{font-size:20px;display:block}
+h2{font-size:17px;margin:18px 0 8px}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+button{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer}
+input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%}
+.form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}
+@media(max-width:560px){.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1></header>
+<main>
+<div id="signin" class="card">
+<p>Sign in with the Google account that owns your tracker sheet.</p>
+<button id="login">Sign in with Google</button>
+<p class="mut" id="status"></p>
+</div>
+<div id="app" hidden>
+<div class="card">
+<div class="mut">Today's calories</div>
+<div class="big" id="cal">—</div>
+<div class="mut" id="calSub"></div>
+<div class="bar"><div id="calBar" style="width:0%"></div></div>
+<div class="grid" id="stats"></div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">Log food</h2>
+<div class="form">
+<input id="food" list="library" placeholder="Food (from your Library)" autocomplete="off">
+<datalist id="library"></datalist>
+<input id="qty" type="number" step="any" value="1" aria-label="Quantity">
+<select id="meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option></select>
+<button id="add">Add to Food Diary</button>
+</div>
+<p class="mut">Writes to the Food Diary; your Apps Script syncs the Food Log instantly. New foods not in the Library: ask TARS.</p>
+</div>
+<div id="meals"></div>
+<button id="refresh">Refresh</button>
+</div>
+</main>
+<script>
+const CONFIG = {
+  // Paste your Google OAuth Web client ID here (see README).
+  clientId: "PASTE_GOOGLE_OAUTH_CLIENT_ID",
+  spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
+};
+const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
+let token = null, library = [];
+const $ = id => document.getElementById(id);
+async function api(path, opts={}) {
+  const r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" +
+    CONFIG.spreadsheetId + path, {...opts, headers:{
+      Authorization:"Bearer "+token, "Content-Type":"application/json"}});
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+const get = range => api("/values/" + encodeURIComponent(range))
+  .then(d => d.values || []);
+async function load() {
+  const [diary, lib] = await Promise.all([
+    get("'Food Diary'!A1:H46"), get("'Food Library'!A2:J500")]);
+  library = lib;
+  $("library").innerHTML = lib.map(r =>
+    `<option value="${r[0].replace(/"/g,'&quot;')}">`).join("");
+  const cal = diary[1][1], target = diary[1][2], left = diary[1][3];
+  $("cal").textContent = Number(cal).toLocaleString();
+  $("calSub").textContent = `${target} • ${left}`;
+  const t = parseInt(String(target).replace(/[^0-9]/g,"")) || 1950;
+  $("calBar").style.width = Math.min(100, cal/t*100) + "%";
+  $("calBar").style.background = cal > t ? "var(--bad)" : "var(--blue)";
+  $("stats").innerHTML = (diary[2]||[]).map(s =>
+    `<div class="stat"><b>${s.split(" ").slice(1).join(" ")||s}</b>${s.split(" ")[0]}</div>`).join("");
+  $("meals").innerHTML = Object.entries(SECTIONS).map(([meal,[a,b]]) => {
+    const items = diary.slice(a-1,b).filter(r => r[0]);
+    const total = diary[b] ? diary[b][3] : "";
+    return `<div class="card"><h2 style="margin-top:0">${meal} <span class="mut">${total||0} cal</span></h2>` +
+      (items.length ? items.map(r =>
+        `<div class="row"><span>${r[0]} <span class="mut">× ${r[1]||""} ${r[2]||""}</span></span><b>${r[3]||0}</b></div>`).join("")
+        : `<div class="mut">Nothing yet</div>`) + `</div>`;
+  }).join("");
+}
+async function addFood() {
+  const food = $("food").value.trim(), qty = $("qty").value || 1, meal = $("meal").value;
+  if (!food) return;
+  const diary = await get("'Food Diary'!A1:A46");
+  const [a,b] = SECTIONS[meal];
+  let slot = -1;
+  for (let r=a; r<=b; r++) if (!diary[r-1] || !diary[r-1][0]) { slot=r; break; }
+  if (slot < 0) { alert(meal + " is full (8 slots)."); return; }
+  await api("/values/" + encodeURIComponent(`'Food Diary'!A${slot}:B${slot}`) +
+    "?valueInputOption=USER_ENTERED", {method:"PUT",
+    body: JSON.stringify({range:`'Food Diary'!A${slot}:B${slot}`, values:[[food, qty]]})});
+  $("food").value = "";
+  setTimeout(load, 1200); // let Apps Script sync settle
+}
+$("login").onclick = () => {
+  if (CONFIG.clientId.startsWith("PASTE")) {
+    $("status").textContent = "Setup needed: add the Google OAuth client ID (see README).";
+    return;
+  }
+  google.accounts.oauth2.initTokenClient({
+    client_id: CONFIG.clientId,
+    scope: "https://www.googleapis.com/auth/spreadsheets",
+    callback: async resp => {
+      token = resp.access_token;
+      $("signin").hidden = true; $("app").hidden = false;
+      try { await load(); } catch(e) { alert(e.message); }
+    }}).requestAccessToken();
+};
+$("add").onclick = () => addFood().catch(e => alert(e.message));
+$("refresh").onclick = () => load().catch(e => alert(e.message));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
