@@ -10,6 +10,21 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Roboto:wght@400;500;700&display=swap');
+body{background:linear-gradient(180deg,#f4f8fc,#fff 320px)}
+header{background:var(--navy);color:#fff;border-bottom:4px solid #f5a623;padding:16px 20px}
+header img{border-radius:14px;background:#fff;padding:4px}
+header h1{font-family:Archivo,sans-serif;font-weight:900;letter-spacing:.5px;text-transform:uppercase}
+.card{box-shadow:0 6px 24px rgba(13,42,74,.08);border-radius:18px;background:#fff}
+.big{font-family:Archivo,sans-serif;font-weight:900;font-size:56px}
+.bar{height:16px;border-radius:8px}.bar>div{border-radius:8px;transition:width .6s}
+.stat{background:#f4f8fc;border:0;text-align:center}
+.stat b{font-family:Archivo,sans-serif}
+button{font-family:Archivo,sans-serif;font-weight:700;letter-spacing:.4px}
+button:active{transform:scale(.98)}
+h2{font-family:Archivo,sans-serif;text-transform:uppercase;letter-spacing:.6px;font-size:15px}
+.row:last-child{border-bottom:0}
+
 :root{--navy:#0d2a4a;--blue:#1f6fd6;--bg:#fff;--mut:#5a6b7d;--line:#d7e1ec;--good:#0d8a43;--bad:#c0392b}
 *{box-sizing:border-box}body{margin:0;font-family:Roboto,system-ui,sans-serif;color:var(--navy);background:var(--bg)}
 header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:3px solid var(--navy)}
@@ -64,7 +79,7 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
 <script>
 const CONFIG = {
   // Paste your Google OAuth Web client ID here (see README).
-  clientId: "PASTE_GOOGLE_OAUTH_CLIENT_ID",
+  clientId: "285607087423-56rblo9tv8dcvsnbfjcngo26kcfck02j.apps.googleusercontent.com",
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
