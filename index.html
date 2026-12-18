@@ -116,8 +116,20 @@ section.tab{display:none}section.tab.active{display:block}
 
 <section class="tab" id="tab-charts">
 <div class="grid" id="kpis" style="margin-bottom:14px"></div>
-<div class="card"><h2>Calories — last 10 days</h2><canvas id="calChart"></canvas></div>
-<div class="card"><h2>Weight (lb) — last 30 weigh-ins</h2><canvas id="wtChart"></canvas></div>
+<div class="card"><h2>Weight (lb) — 30 days</h2><canvas id="wtChart"></canvas></div>
+<div class="card"><h2>Weight (lb) — 365 days</h2><canvas id="wt365Chart"></canvas></div>
+<div class="card"><h2>Calories in vs Net — last 10 days</h2><canvas id="calChart"></canvas>
+<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ 1,950 target</p></div>
+<div class="card"><h2>Macros (g) — last 10 days</h2><canvas id="macroChart"></canvas>
+<p class="mut"><span style="color:#1f6fd6">■</span> Protein &nbsp;<span style="color:#f5a623">■</span> Carbs &nbsp;<span style="color:#0d8a43">■</span> Fat</p></div>
+<div class="card"><h2>Protein (g) — last 10 days</h2><canvas id="proteinChart"></canvas>
+<p class="mut">┄ 135g target</p></div>
+<div class="card"><h2>Caffeine (mg) — last 10 days</h2><canvas id="caffChart"></canvas>
+<p class="mut">┄ 100mg limit</p></div>
+<div class="card"><h2>Exercise — last 10 days</h2><canvas id="exChart"></canvas>
+<p class="mut"><span style="color:#1f6fd6">■</span> Minutes &nbsp;<span style="color:#f5a623">■</span> Calories (scaled)</p></div>
+<div class="card"><h2>Fiber vs Sugar (g) — last 10 days</h2><canvas id="fiberChart"></canvas>
+<p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ 38g fiber / 50g sugar</p></div>
 </section>
 
 <section class="tab" id="tab-exercise">
@@ -147,7 +159,7 @@ const CONFIG = {
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
-let token = null, library = [], calSeries = [], wtSeries = [];
+let token = null, library = [], helperRows = [], dailyRows = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -232,51 +244,117 @@ function setupCanvas(cv) {
   ctx.font = "11px Roboto"; ctx.fillStyle = "#5a6b7d";
   return {ctx, w, h, padL:44, padB:26, padT:12, padR:10};
 }
-function drawBars() {
-  const cv = $("calChart"); if (!cv.clientWidth) return;
-  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
-  const data = calSeries; if (!data.length) return;
-  const max = Math.max(1950, ...data.map(d => d.v)) * 1.1;
-  const iw = w-padL-padR, ih = h-padT-padB, bw = iw/data.length;
-  const y1950 = padT + ih - 1950/max*ih;
-  ctx.strokeStyle = "#f5a623"; ctx.setLineDash([5,4]);
-  ctx.beginPath(); ctx.moveTo(padL,y1950); ctx.lineTo(w-padR,y1950); ctx.stroke();
-  ctx.setLineDash([]); ctx.fillText("1,950", 4, y1950+3);
-  data.forEach((d,i) => {
-    const bh = d.v/max*ih, x = padL + i*bw + 3;
-    ctx.fillStyle = d.v > 1950 ? "#c0392b" : "#1f6fd6";
-    ctx.fillRect(x, padT+ih-bh, bw-6, bh);
-    ctx.fillStyle = "#5a6b7d";
-    if (d.v) ctx.fillText(d.v.toLocaleString(), x, padT+ih-bh-4);
-    ctx.fillText(d.label, x, h-8);
+
+const shortDate = d => String(d).replace(/\/\d{4}$/,"").slice(-5).replace(/^0/,"");
+function axes(ctx,w,h,padL,padB,padT,padR,max,min=0){
+  const iw=w-padL-padR, ih=h-padT-padB;
+  ctx.strokeStyle="#d7e1ec"; ctx.beginPath();
+  ctx.moveTo(padL,padT); ctx.lineTo(padL,padT+ih); ctx.lineTo(w-padR,padT+ih); ctx.stroke();
+  ctx.fillStyle="#5a6b7d";
+  ctx.fillText(Math.round(max).toLocaleString(),4,padT+8);
+  if(min<0) ctx.fillText(Math.round(min).toLocaleString(),4,padT+ih);
+  return {iw,ih,Y:v=>padT+ih-(v-min)/(max-min)*ih};
+}
+function targetLine(ctx,w,padL,padR,Y,v,label){
+  ctx.strokeStyle="#f5a623"; ctx.setLineDash([5,4]); ctx.beginPath();
+  ctx.moveTo(padL,Y(v)); ctx.lineTo(w-padR,Y(v)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#5a6b7d"; ctx.fillText(label,4,Y(v)+3);
+}
+function groupedBars(id, series, opts={}){
+  const cv=$(id); if(!cv||!cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR}=setupCanvas(cv);
+  const labels=helperRows.map(r=>shortDate(r[0]));
+  const all=series.flatMap(sr=>sr.values);
+  let max=Math.max(opts.target||0,...all,1)*1.12;
+  let min=Math.min(0,...all); if(min<0)min*=1.12;
+  const {iw,ih,Y}=axes(ctx,w,h,padL,padB,padT,padR,max,min);
+  if(opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel||opts.target);
+  if(opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label||opts.target2);
+  const bw=iw/Math.max(labels.length,1), gw=bw*0.78, sw=gw/series.length;
+  labels.forEach((lab,i)=>{
+    series.forEach((sr,j)=>{
+      const v=sr.values[i]||0, x=padL+i*bw+(bw-gw)/2+j*sw;
+      ctx.fillStyle=sr.color;
+      ctx.fillRect(x,Math.min(Y(v),Y(0)),Math.max(sw-2,1),Math.abs(Y(0)-Y(v)));
+    });
+    ctx.fillStyle="#5a6b7d"; ctx.fillText(lab,padL+i*bw+2,h-8);
   });
 }
-function drawLine() {
-  const cv = $("wtChart"); if (!cv.clientWidth) return;
-  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
-  const data = wtSeries; if (data.length < 2) {
-    ctx.fillText("Not enough weigh-ins yet.", padL, padT+20); return; }
-  const vals = data.map(d => d.v);
-  let min = Math.min(175, ...vals), max = Math.max(...vals);
-  const span = Math.max(2, max-min); min -= span*.1; max += span*.1;
-  const iw = w-padL-padR, ih = h-padT-padB;
-  const X = i => padL + i/(data.length-1)*iw;
-  const Y = v => padT + ih - (v-min)/(max-min)*ih;
-  ctx.strokeStyle = "#f5a623"; ctx.setLineDash([5,4]);
-  ctx.beginPath(); ctx.moveTo(padL,Y(175)); ctx.lineTo(w-padR,Y(175)); ctx.stroke();
-  ctx.setLineDash([]); ctx.fillText("175 goal", 2, Y(175)+3);
-  ctx.fillText(max.toFixed(1), 8, padT+8); ctx.fillText(min.toFixed(1), 8, padT+ih);
-  ctx.strokeStyle = "#1f6fd6"; ctx.lineWidth = 2.5; ctx.beginPath();
-  data.forEach((d,i) => i ? ctx.lineTo(X(i),Y(d.v)) : ctx.moveTo(X(i),Y(d.v)));
-  ctx.stroke(); ctx.lineWidth = 1;
-  ctx.fillStyle = "#0d2a4a";
-  data.forEach((d,i) => { ctx.beginPath(); ctx.arc(X(i),Y(d.v),3,0,7); ctx.fill(); });
-  ctx.fillStyle = "#5a6b7d";
-  ctx.fillText(data[0].label, padL, h-8);
-  const last = data[data.length-1];
-  ctx.fillText(last.label + " • " + last.v + " lb", w-padR-110, h-8);
+function stackedBars(id, series){
+  const cv=$(id); if(!cv||!cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR}=setupCanvas(cv);
+  const labels=helperRows.map(r=>shortDate(r[0]));
+  const totals=labels.map((_,i)=>series.reduce((t,sr)=>t+(sr.values[i]||0),0));
+  const max=Math.max(...totals,1)*1.12;
+  const {iw,ih,Y}=axes(ctx,w,h,padL,padB,padT,padR,max);
+  const bw=iw/Math.max(labels.length,1);
+  labels.forEach((lab,i)=>{
+    let base=0; const x=padL+i*bw+4;
+    series.forEach(sr=>{const v=sr.values[i]||0;ctx.fillStyle=sr.color;
+      ctx.fillRect(x,Y(base+v),bw-8,Y(base)-Y(base+v));base+=v;});
+    ctx.fillStyle="#5a6b7d";
+    if(totals[i])ctx.fillText(Math.round(totals[i]),x,Y(totals[i])-4);
+    ctx.fillText(lab,padL+i*bw+2,h-8);
+  });
 }
-function drawCharts(){ drawBars(); drawLine(); }
+function weightLine(id, days){
+  const cv=$(id); if(!cv||!cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR}=setupCanvas(cv);
+  const cutoff=Date.now()-days*864e5;
+  const data=dailyRows.filter(r=>r[0]&&num(r[1])>0&&new Date(r[0]).getTime()>=cutoff)
+    .map(r=>({label:String(r[0]).slice(5),v:num(r[1])}));
+  if(data.length<2){ctx.fillText("Not enough weigh-ins yet.",padL,padT+20);return;}
+  const vals=data.map(d=>d.v);
+  let min=Math.min(175,...vals), max=Math.max(...vals);
+  const span=Math.max(2,max-min); min-=span*.1; max+=span*.1;
+  const {iw,ih,Y}=axes(ctx,w,h,padL,padB,padT,padR,max,min);
+  targetLine(ctx,w,padL,padR,Y,175,"175 goal");
+  const X=i=>padL+i/(data.length-1)*iw;
+  ctx.fillStyle="rgba(31,111,214,.14)"; ctx.beginPath();
+  data.forEach((d,i)=>i?ctx.lineTo(X(i),Y(d.v)):ctx.moveTo(X(i),Y(d.v)));
+  ctx.lineTo(X(data.length-1),padT+ih); ctx.lineTo(X(0),padT+ih); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle="#1f6fd6"; ctx.lineWidth=2.5; ctx.beginPath();
+  data.forEach((d,i)=>i?ctx.lineTo(X(i),Y(d.v)):ctx.moveTo(X(i),Y(d.v)));
+  ctx.stroke(); ctx.lineWidth=1;
+  if(data.length<=40){ctx.fillStyle="#0d2a4a";
+    data.forEach((d,i)=>{ctx.beginPath();ctx.arc(X(i),Y(d.v),3,0,7);ctx.fill();});}
+  ctx.fillStyle="#5a6b7d";
+  ctx.fillText(data[0].label,padL,h-8);
+  const last=data[data.length-1];
+  ctx.fillText(last.label+" • "+last.v+" lb",w-padR-110,h-8);
+}
+function drawCharts(){
+  const col=k=>helperRows.map(r=>num(r[k]));
+  // helper: AC date0 AD cal1 AE net2 AF protein3 AG carbs4 AH fat5 AI caffeine6
+  // AJ headache7 (never charted) AK weight8 AL exMin9 AM exCal10 AN sleep11
+  groupedBars("calChart",[
+    {values:col(1),color:"#1f6fd6"},{values:col(2),color:"#0d2a4a"}],
+    {target:1950,targetLabel:"1,950"});
+  stackedBars("macroChart",[
+    {values:col(3),color:"#1f6fd6"},{values:col(4),color:"#f5a623"},
+    {values:col(5),color:"#0d8a43"}]);
+  groupedBars("proteinChart",[{values:col(3),color:"#1f6fd6"}],
+    {target:135,targetLabel:"135g"});
+  groupedBars("caffChart",[{values:col(6),color:"#7b4fa6"}],
+    {target:100,targetLabel:"100mg"});
+  const exCal=col(10), exMax=Math.max(...exCal,1), minMax=Math.max(...col(9),50);
+  groupedBars("exChart",[
+    {values:col(9),color:"#1f6fd6"},
+    {values:exCal.map(v=>v/exMax*minMax),color:"#f5a623"}],
+    {target:50,targetLabel:"50 min"});
+  // Fiber/sugar from Daily Summary I,J matched to helper dates
+  const byDate={};
+  dailyRows.forEach(r=>{if(r[0])byDate[String(r[0])]=r;});
+  const fs=helperRows.map(r=>{
+    const d=new Date(r[0]); const key=isNaN(d)?"":d.toISOString().slice(0,10);
+    const row=byDate[key]||[]; return [num(row[8]),num(row[9])];});
+  groupedBars("fiberChart",[
+    {values:fs.map(x=>x[0]),color:"#0d8a43"},
+    {values:fs.map(x=>x[1]),color:"#c0392b"}],
+    {target:38,targetLabel:"38g",target2:50,target2Label:"50g"});
+  weightLine("wtChart",30);
+  weightLine("wt365Chart",365);
+}
 window.addEventListener("resize", () => {
   if ($("tab-charts").classList.contains("active")) drawCharts(); });
 
@@ -330,7 +408,7 @@ async function load() {
   const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings] =
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
-      "Charts!A3:M5", "Charts!AC2:AD11", "'Daily Summary'!A2:B400",
+      "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
       "'Exercise Log'!A2:L15", "Sleep!A2:S10", "Settings!A2:C20"]);
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
@@ -338,10 +416,8 @@ async function load() {
   renderToday(diary, today);
   renderDiary(diary);
   renderKpis(kpi);
-  calSeries = helper.filter(r => r[0]).map(r => ({
-    label: String(r[0]).replace(/\/\d{4}$/, ""), v: num(r[1]) }));
-  wtSeries = daily.filter(r => r[0] && num(r[1]) > 0)
-    .slice(-30).map(r => ({ label: String(r[0]).slice(5), v: num(r[1]) }));
+  helperRows = helper.filter(r => r[0]);
+  dailyRows = daily;
   renderExercise(exercise);
   renderSleep(sleep);
   renderLibrary($("libSearch").value);
