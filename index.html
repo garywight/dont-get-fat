@@ -86,17 +86,26 @@ canvas.mini{height:180px}
 .heartTiles{margin:0 0 14px}
 .heartTile b{white-space:nowrap}
 .heartTile b small{font-size:15px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.kpiTiles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:14px}
+.kpiTile{flex:0 0 calc(25% - 8px);background:linear-gradient(160deg,#fff,#f4f8fc);border:1px solid var(--line);border-radius:16px;padding:12px 4px;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 4px 16px rgba(13,42,74,.06);overflow:hidden}
+.kpiTile b{font-family:Archivo,sans-serif;font-weight:900;font-size:25px;line-height:1;display:block;text-align:center;white-space:nowrap}
+.kpiTile .t{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.4px;font-size:10px;color:var(--navy);margin-top:8px;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kpiTile .d{font-size:11px;color:var(--mut);margin-top:3px;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;min-height:14px}
+@media(max-width:420px){.kpiTile b{font-size:21px}.kpiTile .t{font-size:9px;letter-spacing:.2px}}
+@media(min-width:760px){.kpiTile{flex-basis:calc(100%/7 - 9px);height:118px}.kpiTile b{font-size:32px}.kpiTile .t{font-size:11px}}
+.legend{text-align:center}
+.exTiles b{font-size:38px}
 </style>
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v28 tab-symbols</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v29 charts-exercise</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
 <button id="login">Sign in with Google</button>
 <button id="install" hidden style="background:var(--blue);margin-left:8px">Install app</button>
-<p class="mut">After sign-in: Today, Diary, Charts, Exercise, Sleep, Heart, Library and Settings — every section of your sheet, live.</p>
+<p class="mut">After sign-in: Today, Diary, Exercise, Sleep, Heart, Charts, Library and Settings — every section of your sheet, live.</p>
 <p class="mut">To install: Samsung Chrome ⋮ menu → <b>Install app</b> (or Add to Home screen). iPhone/iPad: Safari Share → Add to Home Screen. Mac: Chrome install icon in address bar.</p>
 <p class="mut" id="status"></p>
 </div>
@@ -105,10 +114,10 @@ canvas.mini{height:180px}
 <nav id="tabs">
 <button data-tab="today" class="active"><span class="sym" aria-hidden="true">☀︎</span>Today</button>
 <button data-tab="diary"><span class="sym" aria-hidden="true">✎</span>Diary</button>
-<button data-tab="charts"><span class="sym" aria-hidden="true">▦</span>Charts</button>
 <button data-tab="exercise"><span class="sym" aria-hidden="true">⚡︎</span>Exercise</button>
 <button data-tab="sleep"><span class="sym" aria-hidden="true">☾</span>Sleep</button>
 <button data-tab="heart"><span class="sym" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.4 5 5.7 5c1.9 0 3.4 1 4.3 2.4h4C15 6 16.4 5 18.3 5c3.3 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg></span>Heart</button>
+<button data-tab="charts"><span class="sym" aria-hidden="true">▦</span>Charts</button>
 <button data-tab="library"><span class="sym" aria-hidden="true">▤</span>Library</button>
 <button data-tab="settings"><span class="sym" aria-hidden="true">⚙︎</span>Settings</button>
 </nav>
@@ -140,7 +149,7 @@ canvas.mini{height:180px}
 </section>
 
 <section class="tab" id="tab-charts">
-<div class="grid" id="kpis" style="margin-bottom:14px"></div>
+<div class="kpiTiles" id="kpis"></div>
 <div class="card"><h2>Weight (lb) — 30 days</h2><canvas id="wtChart"></canvas></div>
 <div class="card"><h2>Weight (lb) — 365 days</h2><canvas id="wt365Chart"></canvas></div>
 <div class="card"><h2>Calories in vs Net — last 10 days</h2><canvas id="calChart"></canvas>
@@ -158,8 +167,14 @@ canvas.mini{height:180px}
 </section>
 
 <section class="tab" id="tab-exercise">
-<div class="grid" id="exSummary" style="margin-bottom:14px"></div>
-<div class="card"><h2>Workouts</h2><div id="exerciseList"></div></div>
+<div class="heartTiles exTiles" id="exSummary"></div>
+<div class="card"><h2 class="centerH">Minutes — last 14 days</h2><canvas id="exMinChart"></canvas>
+<p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target</p></div>
+<div class="card"><h2 class="centerH">Calories burned — last 14 days</h2><canvas id="exCalChart"></canvas>
+<p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target</p></div>
+<div class="card"><h2 class="centerH">Weekly minutes — last 6 weeks</h2><canvas id="exWeekChart" class="mini"></canvas>
+<p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace</p></div>
+<div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
 </section>
 
 <section class="tab" id="tab-sleep">
@@ -199,7 +214,7 @@ const CONFIG = {
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
-let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [], heartRows = [];
+let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [], heartRows = [], exerciseRows = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -245,6 +260,7 @@ document.querySelectorAll("nav#tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll("section.tab").forEach(s =>
     s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
   if (b.dataset.tab === "charts") drawCharts();
+  if (b.dataset.tab === "exercise") drawExercise();
   if (b.dataset.tab === "sleep") drawSleepScore();
   if (b.dataset.tab === "heart") drawHeart();
   window.scrollTo({top:0});
@@ -413,9 +429,11 @@ async function deleteFood(btn) {
 }
 function renderKpis(kpi) {
   const [labels=[], values=[], subs=[]] = kpi;
+  const colors = ["#1f6fd6","#0d8a43","#d98a00","#7b4fa6","#c0392b","#0e7c86","#0d2a4a"];
+  let n = 0;
   $("kpis").innerHTML = labels.map((l,i) => l ?
-    `<div class="stat"><b>${esc(values[i]??"—")}</b>${esc(l)}
-     <div class="mut">${esc(subs[i]??"")}</div></div>` : "").join("");
+    `<div class="kpiTile"><b style="color:${colors[n++ % colors.length]}">${esc(values[i]??"—")}</b>
+     <div class="t">${esc(l)}</div><div class="d">${esc(subs[i]||"\u00a0")}</div></div>` : "").join("");
 }
 function setupCanvas(cv, h = 220) {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth;
@@ -562,15 +580,61 @@ function drawCharts(){
 window.addEventListener("resize", () => {
   if ($("tab-charts").classList.contains("active")) drawCharts();
   if ($("tab-sleep").classList.contains("active")) drawSleepScore();
-  if ($("tab-heart").classList.contains("active")) drawHeart(); });
+  if ($("tab-heart").classList.contains("active")) drawHeart();
+  if ($("tab-exercise").classList.contains("active")) drawExercise(); });
 
+/* Exercise Log rows (newest first): A Date B Start C Activity D Duration
+   E Distance mi F Calories G Intensity H Avg HR ... */
+function exDateKey(v) {
+  const s = String(v || "").trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(s);
+  if (isNaN(d)) return null;
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") +
+    "-" + String(d.getDate()).padStart(2,"0");
+}
+const keyPlusDays = (key, n) => {
+  const [y,m,d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m-1, d+n)).toISOString().slice(0,10);
+};
+const keyLabel = key => { const [,m,d] = key.split("-").map(Number);
+  return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m-1] + " " + d; };
+function exByDay() { // date key -> {min,cal,mi}
+  const map = {};
+  exerciseRows.forEach(r => { const k = exDateKey(r[0]); if (!k) return;
+    const e = map[k] || (map[k] = {min:0, cal:0, mi:0});
+    e.min += num(r[3]); e.cal += num(r[5]); e.mi += num(r[4]); });
+  return map;
+}
 function renderExercise(rows) {
-  const data = rows.filter(r => r[2]);
-  const tot = k => data.reduce((s,r) => s + num(r[k]), 0);
+  exerciseRows = rows.filter(r => r[2]);
+  const byDay = exByDay(), today = todayDenver();
+  const sum = (from, to, k) => { let t = 0; // offsets in days ago, inclusive
+    for (let i = from; i <= to; i++) t += (byDay[keyPlusDays(today,-i)] || {})[k] || 0;
+    return t; };
+  const active = (from, to) => { let t = 0;
+    for (let i = from; i <= to; i++)
+      if (((byDay[keyPlusDays(today,-i)] || {}).min || 0) > 0) t++;
+    return t; };
+  let streak = 0; // consecutive active days ending today (or yesterday)
+  for (let i = active(0,0) ? 0 : 1; ; i++) {
+    if (((byDay[keyPlusDays(today,-i)] || {}).min || 0) > 0) streak++;
+    else break;
+  }
+  const tile = (v, unit, label, color, sub) =>
+    `<div class="heartTile"><b style="color:${color}">${v}<small> ${unit}</small></b>
+     <div class="t">${label}</div><div class="d">${sub}</div></div>`;
   $("exSummary").innerHTML =
-    [["Workouts shown", data.length],["Minutes", tot(3).toLocaleString()],
-     ["Miles", tot(4).toFixed(2)],["Calories", tot(5).toLocaleString()]]
-    .map(([l,v]) => `<div class="stat"><b>${v}</b>${l}</div>`).join("");
+    tile(Math.round(sum(0,6,"min")).toLocaleString(), "min", "Minutes · 7 days",
+         "#1f6fd6", `prior 7d ${Math.round(sum(7,13,"min")).toLocaleString()} min`) +
+    tile(Math.round(sum(0,6,"cal")).toLocaleString(), "cal", "Calories · 7 days",
+         "#d98a00", `prior 7d ${Math.round(sum(7,13,"cal")).toLocaleString()} cal`) +
+    tile(sum(0,6,"mi").toFixed(1), "mi", "Miles · 7 days",
+         "#0d8a43", `prior 7d ${sum(7,13,"mi").toFixed(1)} mi`) +
+    tile(active(0,6), "/ 7", "Active days",
+         "#7b4fa6", streak ? `${streak}-day streak` : "no streak yet");
+  const data = exerciseRows.slice(0, 14);
   $("exerciseList").innerHTML = data.length ?
     `<table><tr><th>Date</th><th>Activity</th><th class="num">Min</th><th class="num">Mi</th><th class="num">Cal</th><th class="num">HR</th></tr>` +
     data.map(r => `<tr><td>${esc(r[0])}<div class="mut">${esc(r[1]||"")}</div></td>
@@ -578,6 +642,48 @@ function renderExercise(rows) {
       <td class="num">${esc(r[3]||"")}</td><td class="num">${esc(r[4]||"")}</td>
       <td class="num"><b>${esc(r[5]||"")}</b></td><td class="num">${esc(r[7]||"")}</td></tr>`).join("") + `</table>`
     : `<div class="mut">No workouts logged.</div>`;
+  if ($("tab-exercise").classList.contains("active")) drawExercise();
+}
+function exBars(id, vals, labels, color, target, targetLabel) {
+  const cv = $(id); if (!cv || !cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv, cv.classList.contains("mini") ? 180 : 220);
+  if (!vals.some(v => v > 0)) { ctx.fillText("No workouts in this window yet.", padL, padT + 20); return; }
+  const max = Math.max(target || 0, ...vals) * 1.15;
+  const {iw,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max);
+  if (target) targetLine(ctx,w,padL,padR,Y,target,targetLabel);
+  const bw = iw / vals.length;
+  vals.forEach((v,i) => {
+    const x = padL + i*bw + Math.max(2, bw*0.14), bwid = Math.max(bw*0.72, 2);
+    if (v > 0) {
+      ctx.fillStyle = color; ctx.fillRect(x, Y(v), bwid, Y(0) - Y(v));
+      ctx.fillStyle = "#0d2a4a"; ctx.textAlign = "center";
+      ctx.fillText(Math.round(v).toLocaleString(), x + bwid/2, Y(v) - 4);
+      ctx.textAlign = "left";
+    }
+    if (vals.length <= 7 || i % 2 === 0 || i === vals.length - 1) {
+      ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
+      ctx.fillText(labels[i], padL + i*bw + bw/2, h - 8); ctx.textAlign = "left";
+    }
+  });
+  grid(true);
+}
+function drawExercise() {
+  const byDay = exByDay(), today = todayDenver();
+  const days = []; // last 14 days, chronological
+  for (let i = 13; i >= 0; i--) { const k = keyPlusDays(today, -i);
+    days.push({k, ...(byDay[k] || {min:0, cal:0, mi:0})}); }
+  const labels = days.map(d => keyLabel(d.k).replace(" ", "/").replace(/^[A-Za-z]+/, m =>
+    String(["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].indexOf(m)+1)));
+  exBars("exMinChart", days.map(d => d.min), labels, "#1f6fd6", 50, "50 min");
+  exBars("exCalChart", days.map(d => d.cal), labels, "#f5a623", 500, "500 cal");
+  const weeks = [], wlabels = []; // rolling 7-day buckets, oldest first
+  for (let wk = 5; wk >= 0; wk--) {
+    let t = 0;
+    for (let i = wk*7; i < wk*7 + 7; i++)
+      t += (byDay[keyPlusDays(today,-i)] || {}).min || 0;
+    weeks.push(t); wlabels.push(keyLabel(keyPlusDays(today, -(wk*7+6))));
+  }
+  exBars("exWeekChart", weeks, wlabels, "#0d8a43", 350, "350");
 }
 const scoreQuality = v => v >= 90 ? "Excellent" : v >= 75 ? "Good" : v >= 60 ? "Fair" : "Low";
 const scoreColor = v => v >= 90 ? "#0d8a43" : v >= 75 ? "#1f6fd6" : v >= 60 ? "#f5a623" : "#c0392b";
@@ -763,7 +869,7 @@ async function load() {
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
       "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
-      "'Exercise Log'!A2:L15", "Sleep!A2:T15", "Settings!A2:C20",
+      "'Exercise Log'!A2:L80", "Sleep!A2:T15", "Settings!A2:C20",
       "'Heart Rate'!A2:G62"]);
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
