@@ -61,6 +61,7 @@ nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--navy
 nav#tabs button{flex:1;background:transparent;border-radius:0;padding:12px 6px;
  font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#b9cadd;white-space:nowrap}
 nav#tabs button.active{color:#fff;box-shadow:inset 0 3px 0 var(--amber)}
+nav#tabs .sym{display:inline-block;width:1.15em;margin-right:3px;text-align:center;font-size:13px;line-height:1;vertical-align:-1px;color:inherit}
 section.tab{display:none}section.tab.active{display:block}
 .pill{display:inline-block;background:#e8eff7;border-radius:999px;padding:2px 10px;
  font-size:13px;margin-left:6px}
@@ -89,7 +90,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v27 heart-rectangles</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v28 tab-symbols</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -102,14 +103,14 @@ canvas.mini{height:180px}
 
 <div id="app" hidden>
 <nav id="tabs">
-<button data-tab="today" class="active">Today</button>
-<button data-tab="diary">Diary</button>
-<button data-tab="charts">Charts</button>
-<button data-tab="exercise">Exercise</button>
-<button data-tab="sleep">Sleep</button>
-<button data-tab="heart"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.4 5 5.7 5c1.9 0 3.4 1 4.3 2.4h4C15 6 16.4 5 18.3 5c3.3 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg> Heart</button>
-<button data-tab="library">Library</button>
-<button data-tab="settings">Settings</button>
+<button data-tab="today" class="active"><span class="sym" aria-hidden="true">☀︎</span>Today</button>
+<button data-tab="diary"><span class="sym" aria-hidden="true">✎</span>Diary</button>
+<button data-tab="charts"><span class="sym" aria-hidden="true">▦</span>Charts</button>
+<button data-tab="exercise"><span class="sym" aria-hidden="true">⚡︎</span>Exercise</button>
+<button data-tab="sleep"><span class="sym" aria-hidden="true">☾</span>Sleep</button>
+<button data-tab="heart"><span class="sym" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.4 5 5.7 5c1.9 0 3.4 1 4.3 2.4h4C15 6 16.4 5 18.3 5c3.3 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg></span>Heart</button>
+<button data-tab="library"><span class="sym" aria-hidden="true">▤</span>Library</button>
+<button data-tab="settings"><span class="sym" aria-hidden="true">⚙︎</span>Settings</button>
 </nav>
 
 <section class="tab active" id="tab-today">
