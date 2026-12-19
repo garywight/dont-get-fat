@@ -26,11 +26,10 @@ main{max-width:900px;margin:0 auto;padding:16px 16px 96px}
 .card{border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;
  background:#fff;box-shadow:0 6px 24px rgba(13,42,74,.08)}
 .big{font-family:Archivo,sans-serif;font-weight:900;font-size:56px;line-height:1}
-.hero{display:flex;align-items:baseline;justify-content:center;gap:.18em;flex-wrap:nowrap;white-space:nowrap;font-family:Archivo,sans-serif;font-weight:900;font-size:clamp(48px,15vw,96px);line-height:1;color:var(--navy);margin:2px 0 4px}
-.hero small{font-size:.30em;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);white-space:nowrap}
-.hero.over{color:var(--bad)} .hero.over small{color:var(--bad)}
-.heroLabel{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;font-size:13px;color:var(--mut)}
-.calSub{font-size:17px;color:var(--mut)} .calSub b{color:var(--navy)}
+.hero{text-align:center;white-space:nowrap;font-family:Archivo,sans-serif;font-weight:900;font-size:clamp(64px,20vw,110px);line-height:1.05;color:var(--navy);margin:4px 0 2px}
+.hero.over{color:var(--bad)}
+.heroLabel{text-align:center;font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;font-size:13px;color:var(--mut)}
+.calSub{text-align:center;font-size:17px;color:var(--mut);margin-bottom:4px} .calSub b{color:var(--navy)}
 .mut{color:var(--mut);font-size:14px}
 .bar{height:16px;background:#e8eff7;border-radius:8px;overflow:hidden;margin:10px 0}
 .bar>div{height:100%;background:var(--blue);border-radius:8px;transition:width .6s}
@@ -85,7 +84,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v16 hero-layout</span></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v17 hero-clean</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -255,8 +254,7 @@ function renderToday(diary, today) {
   const over = remaining < 0;
   $("calLabel").textContent = over ? "Calories over today" : "Calories left today";
   $("cal").className = "hero" + (over ? " over" : "");
-  $("cal").innerHTML = Math.abs(remaining).toLocaleString() +
-    ` <small>cal ${over ? "over" : "left"}</small>`;
+  $("cal").textContent = Math.abs(remaining).toLocaleString();
   $("calSub").innerHTML = `<b>${eaten.toLocaleString()}</b> eaten of <b>${t.toLocaleString()}</b> cal target`;
   $("calBar").style.width = Math.min(100, num(cal)/t*100) + "%";
   $("calBar").style.background = num(cal) > t ? "var(--bad)" : "var(--blue)";
