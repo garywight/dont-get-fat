@@ -76,17 +76,22 @@ section.tab{display:none}section.tab.active{display:block}
 .scoreHero{font-family:Archivo,sans-serif;font-weight:900;font-size:clamp(64px,18vw,96px);line-height:1}
 .scoreWord{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;font-size:15px;margin-top:4px}
 canvas.mini{height:180px}
+.heartHeroes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.heartCard{border:1px solid var(--line);border-radius:18px;padding:16px;background:linear-gradient(160deg,#fff,#f4f8fc);box-shadow:0 6px 24px rgba(13,42,74,.08)}
+.heartCard .v{font-family:Archivo,sans-serif;font-weight:900;font-size:44px;line-height:1}
+.heartCard .v small{font-size:15px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.heartCard .sub{color:var(--mut);font-size:13px;margin-top:5px}
 </style>
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v14 sleep-score</span></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v15 heart-rate</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
 <button id="login">Sign in with Google</button>
 <button id="install" hidden style="background:var(--blue);margin-left:8px">Install app</button>
-<p class="mut">After sign-in: Today, Diary, Charts, Exercise, Sleep, Library and Settings — every section of your sheet, live.</p>
+<p class="mut">After sign-in: Today, Diary, Charts, Exercise, Sleep, Heart, Library and Settings — every section of your sheet, live.</p>
 <p class="mut">To install: Samsung Chrome ⋮ menu → <b>Install app</b> (or Add to Home screen). iPhone/iPad: Safari Share → Add to Home Screen. Mac: Chrome install icon in address bar.</p>
 <p class="mut" id="status"></p>
 </div>
@@ -98,6 +103,7 @@ canvas.mini{height:180px}
 <button data-tab="charts">Charts</button>
 <button data-tab="exercise">Exercise</button>
 <button data-tab="sleep">Sleep</button>
+<button data-tab="heart"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.4 5 5.7 5c1.9 0 3.4 1 4.3 2.4h4C15 6 16.4 5 18.3 5c3.3 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg> Heart</button>
 <button data-tab="library">Library</button>
 <button data-tab="settings">Settings</button>
 </nav>
@@ -160,6 +166,18 @@ canvas.mini{height:180px}
 <div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
 </section>
 
+<section class="tab" id="tab-heart">
+<div class="heartHeroes" id="heartHeroes"></div>
+<div class="card"><h2>Sleep &amp; resting heart rate — last 30 days</h2>
+<canvas id="heartRestChart"></canvas>
+<p class="mut"><span style="color:#1f6fd6">■</span> Sleep avg HR &nbsp;<span style="color:#0d8a43">■</span> Resting HR &nbsp;(bpm)</p></div>
+<div class="card"><h2>Exercise heart rate — last 30 days</h2>
+<canvas id="heartExChart"></canvas>
+<p class="mut"><span style="color:#c0392b">■</span> Exercise avg HR &nbsp;<span style="color:#f5a623">■</span> Exercise max HR &nbsp;(bpm)</p></div>
+<div class="card"><h2>Recent days</h2><div id="heartList"></div>
+<p class="mut">CASE to fill resting/walking from Apple Health.</p></div>
+</section>
+
 <section class="tab" id="tab-library">
 <div class="card"><h2>Food Library</h2>
 <input id="libSearch" type="search" placeholder="Search foods…" autocomplete="off">
@@ -178,7 +196,7 @@ const CONFIG = {
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
-let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [];
+let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [], heartRows = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -225,6 +243,7 @@ document.querySelectorAll("nav#tabs button").forEach(b => b.onclick = () => {
     s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
   if (b.dataset.tab === "charts") drawCharts();
   if (b.dataset.tab === "sleep") drawSleepScore();
+  if (b.dataset.tab === "heart") drawHeart();
   window.scrollTo({top:0});
 });
 
@@ -516,7 +535,8 @@ function drawCharts(){
 }
 window.addEventListener("resize", () => {
   if ($("tab-charts").classList.contains("active")) drawCharts();
-  if ($("tab-sleep").classList.contains("active")) drawSleepScore(); });
+  if ($("tab-sleep").classList.contains("active")) drawSleepScore();
+  if ($("tab-heart").classList.contains("active")) drawHeart(); });
 
 function renderExercise(rows) {
   const data = rows.filter(r => r[2]);
@@ -585,6 +605,105 @@ function renderSleep(rows) {
     : `<div class="mut">No sleep logged.</div>`;
   if ($("tab-sleep").classList.contains("active")) drawSleepScore();
 }
+
+/* ---------- heart rate ----------
+   'Heart Rate'!A2:G62, newest first:
+   A Date, B Sleep Avg HR, C Resting HR, D Walking Avg HR,
+   E Exercise Avg HR, F Exercise Max HR, G HRV (ms). Blanks are normal
+   (CASE fills resting/walking from Apple Health) — skip, never chart 0. */
+const hrVal = (r,k) => { const v = num(r && r[k]); return v > 0 ? v : null; };
+function latestHr(rows, k) { // rows newest-first -> first row with a value
+  for (const r of rows) { const v = hrVal(r,k); if (v !== null) return {v, date:r[0]}; }
+  return null;
+}
+function avgHr(rows, k, n) {
+  const vals = rows.map(r => hrVal(r,k)).filter(v => v !== null).slice(0, n);
+  return vals.length ? vals.reduce((a,b) => a+b, 0) / vals.length : null;
+}
+function renderHeart(rows) {
+  heartRows = (rows || []).filter(r => r && r[0]);
+  const sleep = latestHr(heartRows, 1), rest = latestHr(heartRows, 2),
+        walk = latestHr(heartRows, 3), ex = latestHr(heartRows, 4),
+        hrv = latestHr(heartRows, 6);
+  const ex10 = avgHr(heartRows, 4, 10), sleep10 = avgHr(heartRows, 1, 10),
+        rest10 = avgHr(heartRows, 2, 10);
+  const card = (label, hit, unit, color, sub) =>
+    `<div class="heartCard"><div class="heroLabel">${label}</div>
+     <div class="v" style="color:${color}">${hit ? Math.round(hit.v) : "—"} <small>${unit}</small></div>
+     <div class="sub">${hit ? esc(hit.date) : "No data yet"}${sub ? " • " + sub : ""}</div></div>`;
+  $("heartHeroes").innerHTML =
+    card("Last night — sleep HR", sleep, "bpm", "#1f6fd6",
+         sleep10 ? `10-day avg ${Math.round(sleep10)}` : "") +
+    card("Resting HR", rest, "bpm", "#0d8a43",
+         rest ? (rest10 ? `10-day avg ${Math.round(rest10)}` : "")
+              : "CASE to fill from Apple Health") +
+    card("Exercise avg HR", ex, "bpm", "#c0392b",
+         ex10 ? `10-day avg ${Math.round(ex10)}` : "") +
+    card("HRV", hrv, "ms", "#7b4fa6",
+         walk ? `Walking avg ${Math.round(walk.v)} bpm` : "Walking: CASE to fill");
+  const data = heartRows.slice(0, 14);
+  const cell = (r,k,bold) => { const v = hrVal(r,k);
+    return `<td class="num">${v === null ? "—" : bold ? `<b>${Math.round(v)}</b>` : Math.round(v)}</td>`; };
+  $("heartList").innerHTML = data.length ?
+    `<table><tr><th>Date</th><th class="num">Sleep</th><th class="num">Rest</th><th class="num">Walk</th><th class="num">Ex avg</th><th class="num">Ex max</th><th class="num">HRV</th></tr>` +
+    data.map(r => `<tr><td>${esc(r[0])}</td>${cell(r,1,1)}${cell(r,2)}${cell(r,3)}${cell(r,4,1)}${cell(r,5)}${cell(r,6)}</tr>`).join("") + `</table>`
+    : `<div class="mut">No heart-rate data yet — CASE to fill resting/walking from Apple Health.</div>`;
+  if ($("tab-heart").classList.contains("active")) drawHeart();
+}
+function heartLine(id, series) { // series: [{k,color,label}], last 30 scored days
+  const cv = $(id); if (!cv || !cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
+  // Days (chronological) where at least one series has a value, last 30.
+  const days = heartRows.filter(r => series.some(sr => hrVal(r,sr.k) !== null))
+    .slice(0, 30).reverse();
+  if (!days.length) { ctx.fillText("No data yet — CASE to fill from Apple Health.", padL, padT + 20); return; }
+  const vals = days.flatMap(r => series.map(sr => hrVal(r,sr.k)).filter(v => v !== null));
+  let min = Math.min(...vals), max = Math.max(...vals);
+  const span = Math.max(10, max - min); min -= span * .15; max += span * .15;
+  const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,max,min);
+  const X = i => days.length < 2 ? padL + iw/2 : padL + i/(days.length-1)*iw;
+  series.forEach(sr => {
+    // Line segments break across blank days instead of diving to zero.
+    ctx.strokeStyle = sr.color; ctx.lineWidth = 2.5; ctx.beginPath();
+    let pen = false;
+    days.forEach((r,i) => { const v = hrVal(r,sr.k);
+      if (v === null) { pen = false; return; }
+      pen ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); pen = true; });
+    ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = sr.color;
+    days.forEach((r,i) => { const v = hrVal(r,sr.k); if (v === null) return;
+      ctx.beginPath(); ctx.arc(X(i), Y(v), 3, 0, 7); ctx.fill(); });
+  });
+  ctx.fillStyle = "#5a6b7d";
+  ctx.fillText(shortDate(days[0][0]), padL, h - 8);
+  const last = days[days.length-1];
+  ctx.fillText(shortDate(last[0]), w - padR - 34, h - 8);
+}
+function heartBars(id) { // Exercise avg + max, grouped bars, last 30 scored days
+  const cv = $(id); if (!cv || !cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
+  const days = heartRows.filter(r => hrVal(r,4) !== null || hrVal(r,5) !== null)
+    .slice(0, 30).reverse();
+  if (!days.length) { ctx.fillText("No exercise heart-rate data yet.", padL, padT + 20); return; }
+  const vals = days.flatMap(r => [hrVal(r,4), hrVal(r,5)].filter(v => v !== null));
+  const max = Math.max(...vals) * 1.12;
+  const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,max,0);
+  const bw = iw / days.length, gw = bw * 0.78, sw = gw / 2;
+  days.forEach((r,i) => {
+    [[4,"#c0392b"],[5,"#f5a623"]].forEach(([k,color],j) => {
+      const v = hrVal(r,k); if (v === null) return; // blank day: no bar
+      ctx.fillStyle = color;
+      ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Y(v), Math.max(sw-2,1), Y(0)-Y(v));
+    });
+    if (i === 0 || i === days.length-1 || days.length <= 14) {
+      ctx.fillStyle = "#5a6b7d"; ctx.fillText(shortDate(r[0]), padL + i*bw + 2, h - 8);
+    }
+  });
+}
+function drawHeart() {
+  heartLine("heartRestChart", [{k:1,color:"#1f6fd6"},{k:2,color:"#0d8a43"}]);
+  heartBars("heartExChart");
+}
 function renderLibrary(filter="") {
   const f = filter.trim().toLowerCase();
   const data = library.filter(r => r[0] && (!f || r[0].toLowerCase().includes(f)));
@@ -607,11 +726,12 @@ function renderSettings(rows) {
 
 /* ---------- load ---------- */
 async function load() {
-  const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings] =
+  const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart] =
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
       "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
-      "'Exercise Log'!A2:L15", "Sleep!A2:T15", "Settings!A2:C20"]);
+      "'Exercise Log'!A2:L15", "Sleep!A2:T15", "Settings!A2:C20",
+      "'Heart Rate'!A2:G62"]);
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
     `<option value="${esc(r[0])}">`).join("");
@@ -622,6 +742,7 @@ async function load() {
   dailyRows = daily;
   renderExercise(exercise);
   renderSleep(sleep);
+  renderHeart(heart);
   renderLibrary($("libSearch").value);
   renderSettings(settings);
   if ($("tab-charts").classList.contains("active")) drawCharts();
