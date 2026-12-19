@@ -92,7 +92,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v21 sleep-tiles</span></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v22 ex-hr-range</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -717,15 +717,15 @@ function heartBars(id) { // Exercise avg + max, grouped bars, last 30 scored day
   const days = heartRows.filter(r => hrVal(r,4) !== null || hrVal(r,5) !== null)
     .slice(0, 30).reverse();
   if (!days.length) { ctx.fillText("No exercise heart-rate data yet.", padL, padT + 20); return; }
-  const vals = days.flatMap(r => [hrVal(r,4), hrVal(r,5)].filter(v => v !== null));
-  const max = Math.ceil(Math.max(...vals) * 1.05 / 10) * 10;
-  const {iw,ih,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max,0,{step:5,labelStep:10});
+  // Fixed 90-190 bpm domain (Gary): gridlines every 5, labels every 10.
+  const {iw,ih,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,190,90,{step:5,labelStep:10});
   const bw = iw / days.length, gw = bw * 0.78, sw = gw / 2;
   days.forEach((r,i) => {
     [[4,"#c0392b"],[5,"#f5a623"]].forEach(([k,color],j) => {
       const v = hrVal(r,k); if (v === null) return; // blank day: no bar
       ctx.fillStyle = color;
-      ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Y(v), Math.max(sw-2,1), Y(0)-Y(v));
+      const vc = Math.max(90, Math.min(190, v)); // clamp to domain
+      ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Y(vc), Math.max(sw-2,1), Y(90)-Y(vc));
     });
     if (i === 0 || i === days.length-1 || days.length <= 14) {
       ctx.fillStyle = "#5a6b7d"; ctx.fillText(shortDate(r[0]), padL + i*bw + 2, h - 8);
