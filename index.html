@@ -76,6 +76,12 @@ section.tab{display:none}section.tab.active{display:block}
 .scoreWord{text-align:center;font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;font-size:15px;margin:2px 0 4px}
 .scoreSub{text-align:center;font-size:16px;color:var(--mut);margin-bottom:4px}
 .centerH{text-align:center}
+.sleepTiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.sleepTile{background:#f4f8fc;border:1px solid var(--line);border-radius:14px;padding:14px 8px;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.sleepTile b{font-family:Archivo,sans-serif;font-weight:900;font-size:34px;line-height:1.05;display:block;text-align:center}
+.sleepTile .t{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.8px;font-size:13px;color:var(--navy);margin-top:6px;text-align:center}
+.sleepTile .d{font-size:12px;color:var(--mut);margin-top:2px;text-align:center;min-height:15px}
+@media(max-width:420px){.sleepTile{padding:12px 4px;min-height:96px}.sleepTile b{font-size:30px}.sleepTile .t{font-size:12px}}
 canvas.mini{height:180px}
 .heartHeroes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .heartCard{border:1px solid var(--line);border-radius:18px;padding:16px;background:linear-gradient(160deg,#fff,#f4f8fc);box-shadow:0 6px 24px rgba(13,42,74,.08)}
@@ -86,7 +92,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v20 sleep-header</span></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v21 sleep-tiles</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -161,7 +167,7 @@ canvas.mini{height:180px}
 <section class="tab" id="tab-sleep">
 <div class="card" id="sleepScoreCard"></div>
 <div class="card"><h2 class="centerH">Sleep Score — last 10 nights</h2>
-<div class="grid" id="sleepScoreStats" style="margin-bottom:10px"></div>
+<div class="sleepTiles" id="sleepScoreStats"></div>
 <canvas id="sleepScoreChart" class="mini"></canvas>
 <p class="mut" style="text-align:center">Historical scores estimated from duration/consistency/interruptions; CASE to enter actual Apple score going forward.</p></div>
 <div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
@@ -615,10 +621,10 @@ function renderSleep(rows) {
     const best = ten[vals.indexOf(Math.max(...vals))];
     const worst = ten[vals.indexOf(Math.min(...vals))];
     $("sleepScoreStats").innerHTML =
-      [[Math.round(avg), `Average (${ten.length} nights)`],
-       [Math.round(num(best[19])), `Best • ${esc(best[0])}`],
-       [Math.round(num(worst[19])), `Worst • ${esc(worst[0])}`]]
-      .map(([v,l]) => `<div class="stat"><b style="color:${scoreColor(v)}">${v}</b>${l}</div>`).join("");
+      [[Math.round(avg), "Average", `${ten.length} nights`],
+       [Math.round(num(best[19])), "Best", esc(best[0])],
+       [Math.round(num(worst[19])), "Worst", esc(worst[0])]]
+      .map(([v,l,d]) => `<div class="sleepTile"><b style="color:${scoreColor(v)}">${v}</b><div class="t">${l}</div><div class="d">${d}</div></div>`).join("");
   } else $("sleepScoreStats").innerHTML = "";
   $("sleepList").innerHTML = data.length ?
     `<table><tr><th>Woke</th><th class="num">Score</th><th class="num">Asleep</th><th class="num">REM</th><th class="num">Core</th><th class="num">Deep</th><th class="num">Eff.</th></tr>` +
