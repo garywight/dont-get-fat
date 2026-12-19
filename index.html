@@ -48,15 +48,31 @@ button:active{transform:scale(.98)}
 input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%}
 .form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}
 @media(max-width:560px){.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
-/* Diary food-entry: aligned along the right side of the page */
+/* Diary: standardized fixed widths — nothing resizes with content/calorie digits */
 .diaryEntry{text-align:right}
 .diaryEntry h2{text-align:right}
-.diaryEntry .form{margin-left:auto;max-width:640px;justify-items:stretch}
-.diaryEntry .form button{grid-column:1/-1;justify-self:end;min-width:240px}
-.diaryEntry p.mut{margin-left:auto;max-width:640px;text-align:right}
-@media(max-width:560px){.diaryEntry .form{max-width:none}
- .diaryEntry .form #food{grid-column:1/-1}
- .diaryEntry .form button{justify-self:end;min-width:200px}}
+.diaryEntry .form{width:100%;margin-left:auto;max-width:640px;justify-items:stretch;
+ grid-template-columns:minmax(0,1fr) 96px 140px}
+.diaryEntry .form input,.diaryEntry .form select{min-width:0;width:100%}
+.diaryEntry .form button{grid-column:1/-1;justify-self:end;width:260px;max-width:100%}
+.diaryEntry p.mut{width:100%;margin-left:auto;max-width:640px;text-align:right}
+@media(max-width:560px){.diaryEntry .form{max-width:none;
+  grid-template-columns:96px minmax(0,1fr)}
+ .diaryEntry .form #food{grid-column:1/-1}}
+.mealCard{padding:14px 12px}
+.mealHead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mealHead .pill{min-width:88px;text-align:center;margin-left:0;white-space:nowrap;
+ font-variant-numeric:tabular-nums}
+.mealRow{display:grid;width:100%;align-items:center;gap:6px;padding:8px 0;
+ border-bottom:1px solid var(--line);
+ grid-template-columns:minmax(0,1fr) 56px 38px 54px 38px}
+.mealRow:has(+.qtyStatus){border-bottom:0}
+.mealFood{min-width:0;overflow-wrap:break-word}
+.mealRow .qty{width:56px;min-width:0;padding:6px 2px;font-variant-numeric:tabular-nums}
+.mealRow .save{width:38px;height:36px;padding:0;margin:0}
+.mealCal{width:54px;text-align:right;white-space:nowrap;
+ font-variant-numeric:tabular-nums}
+.mealRow .del{width:38px;height:36px;padding:0;margin:0}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{font-family:Archivo,sans-serif;text-transform:uppercase;font-size:12px;letter-spacing:.5px;
  color:var(--mut);text-align:left;padding:6px 4px;border-bottom:2px solid var(--line)}
@@ -108,7 +124,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v34 diary-right</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v35 diary-widths</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -303,12 +319,11 @@ function renderDiary(diary) {
     for (let r=a; r<=b; r++) { const row = diary[r-1];
       if (row && row[0]) items.push({row:r, data:row}); }
     const total = diary[b]?.[3] ?? 0;
-    return `<div class="card"><h2>${meal}<span class="pill">${esc(total)} cal</span></h2>` +
+    return `<div class="card mealCard"><h2 class="mealHead">${meal}<span class="pill">${esc(total)} cal</span></h2>` +
       (items.length ? items.map(({row,data:r}) =>
-        `<div class="row"><span>${esc(r[0])}<div class="mut">${esc(r[2]||"")} • P ${esc(r[4]||0)}g • C ${esc(r[5]||0)}g • F ${esc(r[6]||0)}g</div></span>
-         <span><input class="qty" type="number" inputmode="decimal" step="any" min="0" value="${esc(r[1]??1)}"
+        `<div class="mealRow"><span class="mealFood">${esc(r[0])}<div class="mut">${esc(r[2]||"")} • P ${esc(r[4]||0)}g • C ${esc(r[5]||0)}g • F ${esc(r[6]||0)}g</div></span><input class="qty" type="number" inputmode="decimal" step="any" min="0" value="${esc(r[1]??1)}"
            data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}"
-           data-oldqty="${esc(r[1]??1)}" aria-label="Quantity for ${esc(r[0])}"><button class="save" data-row="${row}" aria-label="Save quantity for ${esc(r[0])}">✓</button> <b>${esc(r[3]||0)}</b><button class="del" data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}" aria-label="Delete ${esc(r[0])}">✕</button></span></div>`).join("")
+           data-oldqty="${esc(r[1]??1)}" aria-label="Quantity for ${esc(r[0])}"><button class="save" data-row="${row}" aria-label="Save quantity for ${esc(r[0])}">✓</button><b class="mealCal">${esc(r[3]||0)}</b><button class="del" data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}" aria-label="Delete ${esc(r[0])}">✕</button></div>`).join("")
         : `<div class="mut">Nothing yet</div>`) +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
   }).join("");
