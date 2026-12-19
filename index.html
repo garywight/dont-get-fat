@@ -21,7 +21,8 @@ header img{width:52px;height:52px;border-radius:14px;background:#fff;padding:4px
 header h1{font-family:Archivo,sans-serif;font-weight:900;letter-spacing:.5px;
  text-transform:uppercase;font-size:22px;margin:0;flex:1}
 #refreshBtn{background:transparent;border:2px solid #fff;color:#fff;border-radius:10px;
- padding:8px 14px;font-size:14px}
+ padding:8px 14px;font-size:14px;white-space:nowrap}
+#refreshBtn:disabled{opacity:.55}
 main{max-width:900px;margin:0 auto;padding:16px 16px 96px}
 .card{border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;
  background:#fff;box-shadow:0 6px 24px rgba(13,42,74,.08)}
@@ -92,7 +93,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v22 ex-hr-range</span></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v24 refresh-fix</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -213,7 +214,7 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g,"")
 const isAuthError = e => e && (e.status === 401 || e.status === 403);
 async function api(path, opts={}, retried=false) {
   const r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" +
-    CONFIG.spreadsheetId + path, {...opts, headers:{
+    CONFIG.spreadsheetId + path, {cache:"no-store", ...opts, headers:{
       Authorization:"Bearer "+token, "Content-Type":"application/json"}});
   if (r.ok) return r.json();
   const e = new Error(await r.text()); e.status = r.status;
@@ -463,8 +464,8 @@ function axes(ctx,w,h,padL,padB,padT,padR,max,min=0,opts={}){
 function targetLine(ctx,w,padL,padR,Y,v,label){
   ctx.strokeStyle="#f5a623"; ctx.setLineDash([5,4]); ctx.beginPath();
   ctx.moveTo(padL,Y(v)); ctx.lineTo(w-padR,Y(v)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle="#5a6b7d"; ctx.textAlign="right";
-  ctx.fillText(label,w-padR-2,Y(v)-3); ctx.textAlign="left";
+  if(label){ctx.fillStyle="#5a6b7d"; ctx.textAlign="right";
+  ctx.fillText(label,w-padR-2,Y(v)-3); ctx.textAlign="left";}
 }
 function groupedBars(id, series, opts={}){
   const cv=$(id); if(!cv||!cv.clientWidth) return;
@@ -592,7 +593,7 @@ function drawSleepScore() {
   const {ctx,w,padL,padB,padT,padR} = setupCanvas(cv, h);
   if (!scored.length) { ctx.fillText("No sleep scores yet.", padL, padT + 20); return; }
   const {iw,ih,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,100,0,{step:10});
-  [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v,String(v)));
+  [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v,null)); // unlabeled thresholds; left axis labels remain
   const bw = iw / scored.length;
   scored.forEach((r,i) => {
     const v = num(r[19]), x = padL + i*bw + 4;
@@ -779,6 +780,8 @@ async function load() {
   renderLibrary($("libSearch").value);
   renderSettings(settings);
   if ($("tab-charts").classList.contains("active")) drawCharts();
+  $("updatedAt").textContent = "Updated " +
+    new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 }
 async function addFood() {
   const food = $("food").value.trim(), qty = num($("qty").value) || 1,
@@ -865,17 +868,20 @@ window.addEventListener("focus", maybeRefreshToken);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") maybeRefreshToken();
 });
+function showReconnect() {
+  localStorage.removeItem("dgf_token"); localStorage.removeItem("dgf_token_exp");
+  token = null; tokenExp = 0;
+  $("signin").hidden = false; $("app").hidden = true; $("refreshBtn").hidden = true;
+  $("login").textContent = "Tap to reconnect";
+  $("status").textContent = "Session expired — one tap reconnects, no password.";
+}
 async function enterApp() {
   $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
   $("status").textContent = "";
   try { await load(); } catch(e) {
     if (!isAuthError(e)) { $("status").textContent = "Load failed: " + String(e.message).slice(0,180); return; }
     // Auto-refresh inside api() already failed: Google wants a real tap.
-    localStorage.removeItem("dgf_token"); localStorage.removeItem("dgf_token_exp");
-    token = null; tokenExp = 0;
-    $("signin").hidden = false; $("app").hidden = true; $("refreshBtn").hidden = true;
-    $("login").textContent = "Tap to reconnect";
-    $("status").textContent = "Session expired — one tap reconnects, no password.";
+    showReconnect();
   }
 }
 $("login").onclick = async () => {
@@ -900,7 +906,24 @@ window.addEventListener("load", () => {
   setTimeout(() => clearInterval(t), 8000);
 });
 $("add").onclick = () => addFood().catch(e => alert(e.message));
-$("refreshBtn").onclick = () => load().catch(e => alert(e.message));
+let refreshing = false;
+$("refreshBtn").onclick = async () => {
+  if (refreshing) return; // ignore double-taps while a load is in flight
+  refreshing = true;
+  const btn = $("refreshBtn");
+  btn.disabled = true; btn.textContent = "Refreshing…";
+  $("updatedAt").textContent = "Refreshing…";
+  try {
+    await load(); // re-fetches all ranges (no-store) + re-renders every tab
+    btn.textContent = "✓ Updated";
+    setTimeout(() => { btn.textContent = "Refresh"; }, 2500);
+  } catch(e) {
+    btn.textContent = "Refresh";
+    if (isAuthError(e) || e.authFailed) showReconnect();
+    else { $("updatedAt").textContent = "Refresh failed";
+      alert("Refresh failed: " + String(e.message).slice(0,180)); }
+  } finally { refreshing = false; btn.disabled = false; }
+};
 $("libSearch").oninput = e => renderLibrary(e.target.value);
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", e => {
