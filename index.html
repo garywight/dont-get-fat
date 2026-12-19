@@ -73,11 +73,14 @@ section.tab{display:none}section.tab.active{display:block}
 .save:disabled{opacity:.5}
 .qtyStatus{font-size:13px;margin-top:6px;min-height:16px}
 .qtyStatus.err{color:#c0392b}.qtyStatus.ok{color:#0d8a43}
+.scoreHero{font-family:Archivo,sans-serif;font-weight:900;font-size:clamp(64px,18vw,96px);line-height:1}
+.scoreWord{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;font-size:15px;margin-top:4px}
+canvas.mini{height:180px}
 </style>
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v13 stay-signed-in</span></header>
+<button id="refreshBtn" hidden>Refresh</button><span class="mut" style="color:#cfe0f2;font-size:12px">v14 sleep-score</span></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -149,6 +152,11 @@ section.tab{display:none}section.tab.active{display:block}
 </section>
 
 <section class="tab" id="tab-sleep">
+<div class="card" id="sleepScoreCard"></div>
+<div class="card"><h2>Sleep Score — last 10 nights</h2>
+<div class="grid" id="sleepScoreStats" style="margin-bottom:10px"></div>
+<canvas id="sleepScoreChart" class="mini"></canvas>
+<p class="mut">Historical scores estimated from duration/consistency/interruptions; CASE to enter actual Apple score going forward.</p></div>
 <div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
 </section>
 
@@ -170,7 +178,7 @@ const CONFIG = {
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
-let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [];
+let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -216,6 +224,7 @@ document.querySelectorAll("nav#tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll("section.tab").forEach(s =>
     s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
   if (b.dataset.tab === "charts") drawCharts();
+  if (b.dataset.tab === "sleep") drawSleepScore();
   window.scrollTo({top:0});
 });
 
@@ -387,8 +396,8 @@ function renderKpis(kpi) {
     `<div class="stat"><b>${esc(values[i]??"—")}</b>${esc(l)}
      <div class="mut">${esc(subs[i]??"")}</div></div>` : "").join("");
 }
-function setupCanvas(cv) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 220;
+function setupCanvas(cv, h = 220) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth;
   cv.width = w*dpr; cv.height = h*dpr;
   const ctx = cv.getContext("2d"); ctx.scale(dpr,dpr);
   ctx.font = "11px Roboto"; ctx.fillStyle = "#5a6b7d";
@@ -506,7 +515,8 @@ function drawCharts(){
   weightLine("wt365Chart",365);
 }
 window.addEventListener("resize", () => {
-  if ($("tab-charts").classList.contains("active")) drawCharts(); });
+  if ($("tab-charts").classList.contains("active")) drawCharts();
+  if ($("tab-sleep").classList.contains("active")) drawSleepScore(); });
 
 function renderExercise(rows) {
   const data = rows.filter(r => r[2]);
@@ -523,15 +533,57 @@ function renderExercise(rows) {
       <td class="num"><b>${esc(r[5]||"")}</b></td><td class="num">${esc(r[7]||"")}</td></tr>`).join("") + `</table>`
     : `<div class="mut">No workouts logged.</div>`;
 }
+const scoreQuality = v => v >= 90 ? "Excellent" : v >= 75 ? "Good" : v >= 60 ? "Fair" : "Low";
+const scoreColor = v => v >= 90 ? "#0d8a43" : v >= 75 ? "#1f6fd6" : v >= 60 ? "#f5a623" : "#c0392b";
+function drawSleepScore() {
+  const cv = $("sleepScoreChart"); if (!cv || !cv.clientWidth) return;
+  const scored = sleepRows.filter(r => num(r[19]) > 0).slice(0, 10).reverse();
+  const h = 180;
+  const {ctx,w,padL,padB,padT,padR} = setupCanvas(cv, h);
+  if (!scored.length) { ctx.fillText("No sleep scores yet.", padL, padT + 20); return; }
+  const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,100,0);
+  [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v,String(v)));
+  const bw = iw / scored.length;
+  scored.forEach((r,i) => {
+    const v = num(r[19]), x = padL + i*bw + 4;
+    ctx.fillStyle = scoreColor(v);
+    ctx.fillRect(x, Y(v), Math.max(bw - 8, 2), Y(0) - Y(v));
+    ctx.fillStyle = "#0d2a4a"; ctx.fillText(String(Math.round(v)), x, Y(v) - 4);
+    ctx.fillStyle = "#5a6b7d"; ctx.fillText(shortDate(r[0]), x, h - 8);
+  });
+}
 function renderSleep(rows) {
+  sleepRows = rows;
   const data = rows.filter(r => r[0] && (r[4] || r[3]));
+  const scored = rows.filter(r => num(r[19]) > 0); // newest first, col T
+  const last = scored[0];
+  $("sleepScoreCard").innerHTML = last ?
+    `<div class="heroLabel">Apple Sleep Score — last night (${esc(last[0])})</div>
+     <div class="scoreHero" style="color:${scoreColor(num(last[19]))}">${Math.round(num(last[19]))}</div>
+     <div class="scoreWord" style="color:${scoreColor(num(last[19]))}">${scoreQuality(num(last[19]))}</div>
+     <div class="mut">${esc(last[4]||"")}h asleep${last[10] ? " • " + esc(last[10]) + " efficiency" : ""}</div>`
+    : `<div class="heroLabel">Apple Sleep Score</div><div class="mut">No score yet.</div>`;
+  const ten = scored.slice(0, 10);
+  if (ten.length) {
+    const vals = ten.map(r => num(r[19]));
+    const avg = vals.reduce((a,b) => a+b, 0) / vals.length;
+    const best = ten[vals.indexOf(Math.max(...vals))];
+    const worst = ten[vals.indexOf(Math.min(...vals))];
+    $("sleepScoreStats").innerHTML =
+      [[Math.round(avg), `Average (${ten.length} nights)`],
+       [Math.round(num(best[19])), `Best • ${esc(best[0])}`],
+       [Math.round(num(worst[19])), `Worst • ${esc(worst[0])}`]]
+      .map(([v,l]) => `<div class="stat"><b style="color:${scoreColor(v)}">${v}</b>${l}</div>`).join("");
+  } else $("sleepScoreStats").innerHTML = "";
   $("sleepList").innerHTML = data.length ?
-    `<table><tr><th>Woke</th><th class="num">Asleep</th><th class="num">REM</th><th class="num">Core</th><th class="num">Deep</th><th class="num">Eff.</th></tr>` +
+    `<table><tr><th>Woke</th><th class="num">Score</th><th class="num">Asleep</th><th class="num">REM</th><th class="num">Core</th><th class="num">Deep</th><th class="num">Eff.</th></tr>` +
     data.map(r => `<tr><td>${esc(r[0])}<div class="mut">${esc(r[1]||"")}–${esc(r[2]||"")}</div></td>
+      <td class="num"><b style="color:${num(r[19]) ? scoreColor(num(r[19])) : "inherit"}">${num(r[19]) ? Math.round(num(r[19])) : "—"}</b></td>
       <td class="num"><b>${esc(r[4]||"")}h</b></td><td class="num">${esc(r[5]||"")}</td>
       <td class="num">${esc(r[6]||"")}</td><td class="num">${esc(r[7]||"")}</td>
       <td class="num">${esc(r[10]||"")}</td></tr>`).join("") + `</table>`
     : `<div class="mut">No sleep logged.</div>`;
+  if ($("tab-sleep").classList.contains("active")) drawSleepScore();
 }
 function renderLibrary(filter="") {
   const f = filter.trim().toLowerCase();
@@ -559,7 +611,7 @@ async function load() {
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
       "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
-      "'Exercise Log'!A2:L15", "Sleep!A2:S10", "Settings!A2:C20"]);
+      "'Exercise Log'!A2:L15", "Sleep!A2:T15", "Settings!A2:C20"]);
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
     `<option value="${esc(r[0])}">`).join("");
