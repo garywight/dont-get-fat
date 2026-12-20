@@ -70,6 +70,9 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
  .diaryEntry .form,.diaryEntry p.mut{margin-left:auto;margin-right:auto}
  .diaryEntry p.mut{text-align:center}
  .diaryEntry .form button{justify-self:center}}
+.diaryTotal{text-align:center;padding:14px 12px}
+.diaryTotal .lbl{font-family:Archivo,sans-serif;text-transform:uppercase;letter-spacing:.8px;font-size:12px;color:var(--mut);font-weight:700}
+.diaryTotal .num{font-family:Archivo,sans-serif;font-size:30px;font-weight:800;color:var(--navy);line-height:1.15;font-variant-numeric:tabular-nums}
 .mealCard{padding:14px 12px}
 .mealHead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .mealHead .pill{min-width:88px;text-align:center;margin-left:0;white-space:nowrap;
@@ -135,7 +138,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v48 today-targets</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v49 diary-total</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -176,6 +179,7 @@ canvas.mini{height:180px}
 </section>
 
 <section class="tab" id="tab-diary">
+<div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div></div>
 <div class="card diaryEntry">
 <h2>Log food</h2>
 <div class="form">
@@ -417,6 +421,8 @@ function renderToday(diary, today) {
     : `<div class="mut">No metrics yet today.</div>`;
 }
 function renderDiary(diary) {
+  const eaten = num(diary[1]?.[1] ?? 0);
+  $("diaryTotal").textContent = eaten.toLocaleString() + " cal";
   $("meals").innerHTML = Object.entries(SECTIONS).map(([meal,[a,b]]) => {
     const items = [];
     for (let r=a; r<=b; r++) { const row = diary[r-1];
