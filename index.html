@@ -124,7 +124,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v43 charts-sublines</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v44 proxy-link</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1107,7 +1107,8 @@ $("login").onclick = async () => {
     enterApp();
   } catch(e) { $("status").textContent = "Sign-in failed — tap again."; }
 };
-window.addEventListener("load", () => {
+window.addEventListener("load", async () => {
+  if (await setupProxyFromLink()) return; // one-tap setup link handled
   if (proxyConfig()) { enterApp(); return; } // stay signed in via proxy
   const saved = localStorage.getItem("dgf_token");
   tokenExp = Number(localStorage.getItem("dgf_token_exp") || 0);
@@ -1121,6 +1122,38 @@ window.addEventListener("load", () => {
   const t = setInterval(() => { if (initAuth()) clearInterval(t); }, 200);
   setTimeout(() => clearInterval(t), 8000);
 });
+/* One-tap setup link: ?proxy=<exec URL>&key=<key> — saves to this device,
+   strips the params from the address bar/history immediately (key must not
+   linger in history or get shared by accident), tests with ping, then
+   enters the app. Returns true if link params were present (handled). */
+async function setupProxyFromLink() {
+  let params;
+  try { params = new URLSearchParams(location.search); } catch(e) { return false; }
+  const url = (params.get("proxy") || "").trim();
+  const key = (params.get("key") || "").trim();
+  if (!url && !key) return false;
+  try { history.replaceState(null, "", location.pathname + location.hash); } catch(e) {}
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url) || key.length < 16) {
+    $("status").textContent = "Setup link looks incomplete — ask TARS for a fresh link.";
+    return true;
+  }
+  localStorage.setItem("dgf_proxy_url", url);
+  localStorage.setItem("dgf_proxy_key", key);
+  $("status").textContent = "Setting up stay-signed-in…";
+  try {
+    await proxyCall({url, key}, "ping");
+  } catch(e) {
+    localStorage.removeItem("dgf_proxy_url");
+    localStorage.removeItem("dgf_proxy_key");
+    $("status").textContent = "Setup link failed: " + String(e.message).slice(0,180);
+    return true;
+  }
+  reflectProxy();
+  await enterApp();
+  if (!$("app").hidden)
+    $("updatedAt").textContent = "✓ Stay-signed-in set up on this device";
+  return true;
+}
 async function saveProxy(urlId, keyId, statusId) {
   const url = $(urlId).value.trim(), key = $(keyId).value.trim();
   const say = m => { $(statusId).textContent = m; };
