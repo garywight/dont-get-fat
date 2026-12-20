@@ -124,7 +124,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v41 renewal-taps</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v42 proxy-ready</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -133,6 +133,12 @@ canvas.mini{height:180px}
 <p class="mut">After sign-in: Today, Diary, Exercise, Sleep, Heart, Charts, Library and Settings — every section of your sheet, live.</p>
 <p class="mut">To install: Samsung Chrome ⋮ menu → <b>Install app</b> (or Add to Home screen). iPhone/iPad: Safari Share → Add to Home Screen. Mac: Chrome install icon in address bar.</p>
 <p class="mut" id="status"></p>
+<details><summary class="mut" style="cursor:pointer">Use stay-signed-in proxy instead</summary>
+<div style="margin-top:8px">
+<input id="proxyUrl2" type="url" placeholder="Proxy URL (…/exec)" autocomplete="off" style="margin-bottom:8px">
+<input id="proxyKey2" type="password" placeholder="Proxy key" autocomplete="off" style="margin-bottom:8px">
+<button id="proxySave2">Save &amp; open app</button>
+<p class="mut" id="proxyStatus2"></p></div></details>
 </div>
 
 <div id="app" hidden>
@@ -230,6 +236,13 @@ canvas.mini{height:180px}
 <section class="tab" id="tab-settings">
 <div class="card"><h2>Targets &amp; settings</h2><div id="settingsList"></div>
 <p class="mut">Read-only here — change targets in the sheet's Settings tab (or ask TARS).</p></div>
+<div class="card"><h2>Stay-signed-in proxy</h2>
+<p class="mut">Paste the Apps Script proxy URL and key once on this device and the app stops asking for hourly Google sign-in. Stored only on this device. Clear it to go back to Google sign-in.</p>
+<input id="proxyUrl" type="url" placeholder="Proxy URL (https://script.google.com/macros/s/…/exec)" autocomplete="off" style="margin-bottom:8px">
+<input id="proxyKey" type="password" placeholder="Proxy key" autocomplete="off" style="margin-bottom:8px">
+<button id="proxySave">Save &amp; test proxy</button>
+<button id="proxyClear" style="background:var(--blue);margin-left:8px">Clear</button>
+<p class="mut" id="proxyStatus"></p></div>
 </section>
 </div>
 </main>
@@ -247,7 +260,52 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g,"")
   return isNaN(n) ? 0 : n; };
 
 const isAuthError = e => e && (e.status === 401 || e.status === 403);
+/* proxy:start — Apps Script proxy: no hourly Google sign-in.
+   When URL+key are saved on this device, api() POSTs to the bound Apps
+   Script web app (executing as Gary, key checked server-side) instead of
+   calling Sheets with a 1-hour OAuth token. text/plain body = simple
+   request, no CORS preflight (Apps Script cannot answer preflights). */
+function proxyConfig() {
+  try {
+    const url = localStorage.getItem("dgf_proxy_url") || "";
+    const key = localStorage.getItem("dgf_proxy_key") || "";
+    return (url && key) ? {url, key} : null;
+  } catch(e) { return null; }
+}
+async function proxyCall(pc, action, payload) {
+  let r;
+  try {
+    r = await fetch(pc.url, {method:"POST", cache:"no-store",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({key: pc.key, action, payload})});
+  } catch(e) {
+    const err = new Error("Proxy unreachable: " + e.message); err.proxy = true; throw err;
+  }
+  let d = null;
+  try { d = await r.json(); } catch(e) { /* non-JSON = wrong URL/deployment */ }
+  if (!d || typeof d.ok !== "boolean") {
+    const err = new Error("Proxy returned an unexpected response (HTTP " + r.status +
+      ") — check the proxy URL ends in /exec and access is Anyone.");
+    err.status = r.status; err.proxy = true; throw err;
+  }
+  if (!d.ok) {
+    const err = new Error(d.status === 401
+      ? "Proxy rejected the key — re-paste URL + key in Settings."
+      : "Proxy error " + d.status + ": " +
+        String((d.body && JSON.stringify(d.body)) || d.error || "").slice(0,180));
+    err.status = d.status; err.proxy = true; throw err;
+  }
+  return d.body;
+}
+async function proxyApi(pc, path, opts={}) {
+  return proxyCall(pc, "sheets", {
+    method: opts.method || "GET", path,
+    body: opts.body ? JSON.parse(opts.body) : undefined});
+}
+/* proxy:end */
 async function api(path, opts={}, retried=false) {
+  const pc = proxyConfig();
+  if (pc) return proxyApi(pc, path, opts); // proxy errors never trigger OAuth
   const r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" +
     CONFIG.spreadsheetId + path, {cache:"no-store", ...opts, headers:{
       Authorization:"Bearer "+token, "Content-Type":"application/json"}});
@@ -1004,6 +1062,7 @@ function getToken({prompt=""}={}) {
 // triggers are not user gestures, so Chrome blocked those popups.
 // Throttled so a failing renewal cannot spam popups on every tap.
 function maybeRefreshToken() {
+  if (proxyConfig()) return; // proxy mode: no token, no renewal popups
   if (!localStorage.getItem("dgf_signed_in") || tokenWaiters) return;
   if ($("app").hidden) return; // sign-in screen: the login tap handles it
   const exp = tokenExp || Number(localStorage.getItem("dgf_token_exp") || 0);
@@ -1024,6 +1083,9 @@ async function enterApp() {
   $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
   $("status").textContent = "";
   try { await load(); } catch(e) {
+    if (proxyConfig()) { $("signin").hidden = false; $("app").hidden = true;
+      $("refreshBtn").hidden = true;
+      $("status").textContent = String(e.message).slice(0,220); return; }
     if (!isAuthError(e)) { $("status").textContent = "Load failed: " + String(e.message).slice(0,180); return; }
     // Auto-refresh inside api() already failed: Google wants a real tap.
     showReconnect();
@@ -1038,6 +1100,7 @@ $("login").onclick = async () => {
   } catch(e) { $("status").textContent = "Sign-in failed — tap again."; }
 };
 window.addEventListener("load", () => {
+  if (proxyConfig()) { enterApp(); return; } // stay signed in via proxy
   const saved = localStorage.getItem("dgf_token");
   tokenExp = Number(localStorage.getItem("dgf_token_exp") || 0);
   // 60s safety margin: a token about to die is treated as already dead;
@@ -1050,6 +1113,34 @@ window.addEventListener("load", () => {
   const t = setInterval(() => { if (initAuth()) clearInterval(t); }, 200);
   setTimeout(() => clearInterval(t), 8000);
 });
+async function saveProxy(urlId, keyId, statusId) {
+  const url = $(urlId).value.trim(), key = $(keyId).value.trim();
+  const say = m => { $(statusId).textContent = m; };
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url))
+    return say("URL should look like https://script.google.com/macros/s/…/exec");
+  if (key.length < 16) return say("Key looks too short — paste the full key.");
+  say("Testing proxy…");
+  try {
+    await proxyCall({url, key}, "ping");
+    localStorage.setItem("dgf_proxy_url", url);
+    localStorage.setItem("dgf_proxy_key", key);
+    say("✓ Proxy works — no more hourly sign-in on this device.");
+    enterApp();
+  } catch(e) { say(String(e.message).slice(0,220)); }
+}
+function reflectProxy() {
+  const pc = proxyConfig();
+  if (pc) { $("proxyUrl").value = pc.url; $("proxyKey").value = pc.key;
+    $("proxyStatus").textContent = "✓ Proxy active on this device."; }
+}
+$("proxySave").onclick = () => saveProxy("proxyUrl","proxyKey","proxyStatus");
+$("proxySave2").onclick = () => saveProxy("proxyUrl2","proxyKey2","proxyStatus2");
+$("proxyClear").onclick = () => {
+  localStorage.removeItem("dgf_proxy_url"); localStorage.removeItem("dgf_proxy_key");
+  $("proxyUrl").value = ""; $("proxyKey").value = "";
+  $("proxyStatus").textContent = "Proxy cleared — back to Google sign-in on next open.";
+};
+reflectProxy();
 $("add").onclick = () => addFood().catch(e => alert(e.message));
 let refreshing = false;
 $("refreshBtn").onclick = async () => {
@@ -1064,7 +1155,7 @@ $("refreshBtn").onclick = async () => {
     setTimeout(() => { btn.textContent = "Refresh"; }, 2500);
   } catch(e) {
     btn.textContent = "Refresh";
-    if (isAuthError(e) || e.authFailed) showReconnect();
+    if ((isAuthError(e) || e.authFailed) && !proxyConfig()) showReconnect();
     else { $("updatedAt").textContent = "Refresh failed";
       alert("Refresh failed: " + String(e.message).slice(0,180)); }
   } finally { refreshing = false; btn.disabled = false; }
