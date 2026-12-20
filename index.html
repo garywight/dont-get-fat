@@ -129,7 +129,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v45 diary-center</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v46 tab-persist</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -342,17 +342,30 @@ async function put(range, values) {
 }
 
 /* ---------- tabs ---------- */
-document.querySelectorAll("nav#tabs button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav#tabs button").forEach(x =>
-    x.classList.toggle("active", x === b));
-  document.querySelectorAll("section.tab").forEach(s =>
-    s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
-  if (b.dataset.tab === "charts") drawCharts();
-  if (b.dataset.tab === "exercise") drawExercise();
-  if (b.dataset.tab === "sleep") drawSleepScore();
-  if (b.dataset.tab === "heart") drawHeart();
-  window.scrollTo({top:0});
-});
+// Persist the active tab so Refresh / reopening the app stays where Gary
+// left it instead of bouncing back to Today.
+function activateTab(name, {scroll = true} = {}) {
+  const btns = [...document.querySelectorAll("nav#tabs button")];
+  if (!btns.some(b => b.dataset.tab === name)) name = "today";
+  btns.forEach(x => x.classList.toggle("active", x.dataset.tab === name));
+  document.querySelectorAll("section.tab").forEach(sec =>
+    sec.classList.toggle("active", sec.id === "tab-" + name));
+  try { localStorage.setItem("dgf_active_tab", name); } catch(e) {}
+  if (name === "charts") drawCharts();
+  if (name === "exercise") drawExercise();
+  if (name === "sleep") drawSleepScore();
+  if (name === "heart") drawHeart();
+  if (scroll) window.scrollTo({top:0});
+}
+function restoreTab() {
+  let saved = null;
+  try { saved = localStorage.getItem("dgf_active_tab"); } catch(e) {}
+  // No scroll jump on restore; draw calls are safe pre-load (empty data)
+  // and load() re-draws whichever chart tab is active once data lands.
+  activateTab(saved || "today", {scroll:false});
+}
+document.querySelectorAll("nav#tabs button").forEach(b =>
+  b.onclick = () => activateTab(b.dataset.tab));
 
 /* ---------- renderers ---------- */
 function renderToday(diary, today) {
@@ -1094,6 +1107,7 @@ function showReconnect() {
 }
 async function enterApp() {
   $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
+  restoreTab(); // stay on the tab Gary left, across refresh/reopen/sign-in
   $("status").textContent = "";
   try { await load(); } catch(e) {
     if (proxyConfig()) { $("signin").hidden = false; $("app").hidden = true;
