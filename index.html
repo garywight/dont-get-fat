@@ -124,7 +124,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v40 heart-sublines</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v41 renewal-taps</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -954,7 +954,8 @@ async function addFood() {
    token, so renewal means asking GIS for a new token. With prompt:"" and a
    prior consent that is invisible (no chooser, no password) — it just needs
    a user gesture. So: renew proactively when <10 min of life remains (on
-   tap / focus / tab-visible), and if a call still hits 401/403, api()
+   tap only — focus/visibility popups get blocked), and if a call still
+   hits 401/403, api()
    renews and retries it once automatically. Manual re-login only if Google
    itself demands interaction (password change, revoked access, long idle). */
 let tokenClient = null, tokenWaiters = null, lastRefreshTry = 0;
@@ -998,8 +999,10 @@ function getToken({prompt=""}={}) {
   catch(e) { tokenWaiters = null; reject(e); }
   return promise;
 }
-// Renew ahead of expiry so saves never hit a dead token. Throttled so a
-// failing renewal cannot spam popups on every tap.
+// Renew ahead of expiry so saves never hit a dead token. Tap-only
+// (pointerdown): GIS renewals open a Google popup, and focus/visibility
+// triggers are not user gestures, so Chrome blocked those popups.
+// Throttled so a failing renewal cannot spam popups on every tap.
 function maybeRefreshToken() {
   if (!localStorage.getItem("dgf_signed_in") || tokenWaiters) return;
   if ($("app").hidden) return; // sign-in screen: the login tap handles it
@@ -1010,10 +1013,6 @@ function maybeRefreshToken() {
   getToken({prompt:""}).catch(() => { /* api() retry is the backstop */ });
 }
 document.addEventListener("pointerdown", maybeRefreshToken, {passive:true});
-window.addEventListener("focus", maybeRefreshToken);
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") maybeRefreshToken();
-});
 function showReconnect() {
   localStorage.removeItem("dgf_token"); localStorage.removeItem("dgf_token_exp");
   token = null; tokenExp = 0;
