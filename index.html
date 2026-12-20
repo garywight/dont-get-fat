@@ -135,7 +135,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v47 today-sugar</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v48 today-targets</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -398,10 +398,13 @@ function renderToday(diary, today) {
   if (sugar.length) statMap.Sugar = `${sugar[1] ?? 0}g`;
   if (caff.length) statMap.Caffeine = `${caff[1] ?? 0}mg`;
   const statOrder = ["Protein","Carbs","Fat","Sugar","Fiber","Caffeine"];
-  const statSub = {
-    Sugar: sugar[2] ? `Target ${sugar[2]}g` : "",
-    Caffeine: caff[2] ? `Target ${caff[2]}mg` : "",
-  };
+  const statFallback = { Protein:"135g", Carbs:"220g", Fat:"59g",
+    Sugar:"50g", Fiber:"38g", Caffeine:"100mg" };
+  const statSub = {};
+  statOrder.forEach(label => {
+    const row = metric(label), unit = label === "Caffeine" ? "mg" : "g";
+    statSub[label] = "Target " + (row[2] ? `${row[2]}${unit}` : statFallback[label]);
+  });
   $("stats").innerHTML = statOrder.map(label =>
     `<div class="stat"><b>${esc(statMap[label] ?? "—")}</b>${esc(label)}` +
     `<span class="d">${esc(statSub[label] || "")}</span></div>`).join("");
