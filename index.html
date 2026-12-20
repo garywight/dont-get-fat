@@ -124,7 +124,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v42 proxy-ready</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v43 charts-sublines</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -514,15 +514,23 @@ function renderKpis(kpi, sleep=[]) {
   const colors = ["#1f6fd6","#0d8a43","#d98a00","#7b4fa6","#c0392b","#0e7c86","#0d2a4a","#5b5bd6"];
   const shortL = ["Avg calories","Avg protein","Avg caffeine","Days logged",
     "Latest weight","Avg weight 10d","Exercise avg"];
-  const shortD = ["7d · target 1,950","g/day · 7 logged","mg/day · 7 logged",
-    "of last 10 days","lb · Fitindex","lb · last 10 days","min/day · target 50"];
+  const shortD = ["7d · Target 1,950","g/day · 7 logged","mg/day · 7 logged",
+    "of Last 10 Days","Goal 175 lb","Last 10 Days","min/day · Target 50"];
   const tiles = [];
   labels.forEach((l,i) => { if (l) tiles.push([values[i]??"—",
     shortL[tiles.length] || l, shortD[tiles.length] || subs[i] || "\u00a0"]); });
   const nights = sleep.filter(r => num(r[4]) > 0).slice(0,7);
   const avgSleep = nights.length ?
     (nights.reduce((a,r) => a + num(r[4]), 0) / nights.length).toFixed(1) + "h" : "—";
-  tiles.push([avgSleep, "Avg sleep", "h/night · target 7"]);
+  tiles.push([avgSleep, "Avg sleep", "h/night · Target 7"]);
+  // Latest weight tile: show distance from the 175 lb goal.
+  const lw = tiles.find(t => t[1] === "Latest weight");
+  if (lw && /\d/.test(String(lw[0]))) {
+    const delta = Math.round((num(lw[0]) - 175) * 10) / 10;
+    const amt = String(Math.abs(delta)).replace(/\.0$/, "");
+    lw[2] = delta === 0 ? "At goal" :
+      `${amt} ${amt === "1" ? "lb" : "lbs"} ${delta > 0 ? "over" : "under"}`;
+  }
   // Exercise tile: sheet value is 7-day total minutes; show average per day.
   const ex = tiles.find(t => t[1] === "Exercise avg");
   if (ex) ex[0] = /\d/.test(String(ex[0])) ? Math.round(num(ex[0]) / 7) : "—";
