@@ -113,6 +113,10 @@ section.tab{display:none}section.tab.active{display:block}
 .save:disabled{opacity:.5}
 .qtyStatus{font-size:13px;margin-top:6px;min-height:16px}
 .qtyStatus.err{color:#c0392b}.qtyStatus.ok{color:#0d8a43}
+.settingVal{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.settingVal input{width:96px;min-width:0;padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.settingVal .save{width:34px;height:36px;padding:0;margin:0;flex:0 0 auto}
+.settingVal .suffix{font-weight:700;color:var(--mut)}
 .scoreSub{text-align:center;font-size:16px;color:var(--mut);margin-bottom:4px}
 .centerH{text-align:center}
 .sleepTiles,.heartTiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:12px 0 4px}
@@ -138,7 +142,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v49 diary-total</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v50 settings-edit</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -250,7 +254,7 @@ canvas.mini{height:180px}
 
 <section class="tab" id="tab-settings">
 <div class="card"><h2>Targets &amp; settings</h2><div id="settingsList"></div>
-<p class="mut">Read-only here — change targets in the sheet's Settings tab (or ask TARS).</p></div>
+<p class="mut">Numeric targets are editable — tap ✓ (or press Enter) to save to the sheet.</p><p class="qtyStatus" id="settingsStatus"></p></div>
 <div class="card"><h2>Stay-signed-in proxy</h2>
 <p class="mut">Paste the Apps Script proxy URL and key once on this device and the app stops asking for hourly Google sign-in. Stored only on this device. Clear it to go back to Google sign-in.</p>
 <input id="proxyUrl" type="url" placeholder="Proxy URL (https://script.google.com/macros/s/…/exec)" autocomplete="off" style="margin-bottom:8px">
@@ -1013,12 +1017,62 @@ function renderLibrary(filter="") {
     : `<div class="mut">No foods match.</div>`;
 }
 function renderSettings(rows) {
-  const data = rows.filter(r => r[0]);
-  $("settingsList").innerHTML = data.length ?
-    `<table><tr><th>Setting</th><th>Value</th></tr>` +
-    data.map(r => `<tr><td>${esc(r[0])}${r[2]?`<div class="mut">${esc(r[2])}</div>`:""}</td>
-      <td><b>${esc(r[1]??"")}</b></td></tr>`).join("") + `</table>`
+  // rows come from Settings!A2:C20, so row i is sheet row i+2, value in B.
+  // Numeric values first (stable order), then the rest; numerics editable.
+  const parseSetting = v => {
+    const t = String(v ?? "").trim();
+    const m = t.match(/^(-?\d+(?:\.\d+)?)(\s*%)?$/);
+    return m ? {value: parseFloat(m[1]), percent: !!m[2]} : null;
+  };
+  const data = rows.map((r, i) => ({r, sheetRow: i + 2, parsed: parseSetting(r[1])}))
+    .filter(x => x.r[0]);
+  const ordered = [...data.filter(x => x.parsed), ...data.filter(x => !x.parsed)];
+  $("settingsList").innerHTML = ordered.length ?
+    `<table><tr><th>Setting</th><th class="num">Value</th></tr>` +
+    ordered.map(({r, sheetRow, parsed}) => `<tr><td>${esc(r[0])}${r[2]?`<div class="mut">${esc(r[2])}</div>`:""}</td>
+      <td class="num">${parsed
+        ? `<span class="settingVal"><input class="settingNum" type="number" inputmode="decimal" step="any" min="0"
+             value="${parsed.value}" data-row="${sheetRow}" data-percent="${parsed.percent ? 1 : 0}"
+             data-old="${parsed.value}" data-label="${esc(r[0])}" aria-label="${esc(r[0])}">${
+             parsed.percent ? `<span class="suffix">%</span>` : ""}<button class="save settingSave"
+             data-row="${sheetRow}" aria-label="Save ${esc(r[0])}">✓</button></span>`
+        : `<b>${esc(r[1]??"")}</b>`}</td></tr>`).join("") + `</table>`
     : `<div class="mut">No settings found.</div>`;
+  const say = (msg, cls) => { const st = $("settingsStatus");
+    if (st) { st.textContent = msg; st.className = "qtyStatus " + cls; } };
+  const saveSetting = async inp => {
+    if (inp.disabled || inp.dataset.saving) return;
+    const raw = inp.value.trim(), val = Number(raw), old = Number(inp.dataset.old);
+    const percent = inp.dataset.percent === "1";
+    if (raw === "" || !Number.isFinite(val)) { say(inp.dataset.label + ": enter a number.", "err"); return; }
+    if (val < 0) { say(inp.dataset.label + " can't be negative.", "err"); return; }
+    if (percent && val > 100) { say(inp.dataset.label + " must be 0–100%.", "err"); return; }
+    if (val === old) { say("", ""); return; }
+    inp.dataset.saving = "1"; inp.disabled = true;
+    const btn = document.querySelector(`.settingSave[data-row="${inp.dataset.row}"]`);
+    if (btn) btn.disabled = true;
+    say("Saving…", "");
+    try {
+      // Percent cells keep their % format: USER_ENTERED "50%" stores 0.5.
+      await put(`Settings!B${inp.dataset.row}`, [[percent ? val + "%" : val]]);
+      inp.dataset.old = val;
+      say(`✓ Saved ${inp.dataset.label}: ${old}${percent ? "%" : ""} → ${val}${percent ? "%" : ""}`, "ok");
+      setTimeout(load, 900); // refresh targets everywhere from the sheet
+    } catch(e) {
+      say("Save failed: " + String(e.message).slice(0,180), "err");
+    } finally {
+      delete inp.dataset.saving; inp.disabled = false; if (btn) btn.disabled = false;
+    }
+  };
+  document.querySelectorAll(".settingNum").forEach(inp => {
+    inp.onchange = () => saveSetting(inp);
+    inp.onblur = () => saveSetting(inp);
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); saveSetting(inp); inp.blur(); } };
+  });
+  document.querySelectorAll(".settingSave").forEach(btn => btn.onclick = () => {
+    const inp = document.querySelector(`.settingNum[data-row="${btn.dataset.row}"]`);
+    if (inp) saveSetting(inp);
+  });
 }
 
 /* ---------- load ---------- */
