@@ -142,7 +142,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v52 charts-resting</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v53 charts-colors</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -566,7 +566,9 @@ async function deleteFood(btn) {
 }
 function renderKpis(kpi, sleep=[], helper=[], heart=[]) {
   const [labels=[], values=[], subs=[]] = kpi;
-  const colors = ["#1f6fd6","#0d8a43","#d98a00","#0f766e","#7b4fa6","#c0392b","#0e7c86","#0d2a4a","#5b5bd6"];
+  // One distinct hue per tile (in Gary's tile order below): blue, magenta,
+  // burnt orange, crimson, green, purple, brown, navy, teal — only one green.
+  const colors = ["#1668c4","#a21c7a","#c75b12","#c0392b","#0d8a43","#7b3fa0","#8a5a2b","#0d2a4a","#0e7c86"];
   const shortL = ["Avg calories","Avg protein","Avg caffeine","Days logged",
     "Latest weight","Avg weight 10d","Exercise avg"];
   const shortD = ["7d · Target 1,950","g/day · 7 logged","mg/day · 7 logged",
