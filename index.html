@@ -143,7 +143,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v54 weight-trend</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v55 diary-fast</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -193,6 +193,7 @@ canvas.mini{height:180px}
 <input id="qty" type="number" step="any" value="1" aria-label="Quantity">
 <select id="meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option></select>
 <button id="add">Add to Food Diary</button>
+<p class="qtyStatus" id="addStatus"></p>
 </div>
 <p class="mut">Writes to the Food Diary and Food Log together. Edit any quantity below and both update. New foods not in the Library: ask TARS.</p>
 </div>
@@ -273,6 +274,7 @@ const CONFIG = {
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
 let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [], heartRows = [], exerciseRows = [];
+let diaryRows = [], todayRows = [], logRows = [], stateStale = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -355,6 +357,44 @@ async function put(range, values) {
   return api("/values/" + encodeURIComponent(range) + "?valueInputOption=USER_ENTERED",
     {method:"PUT", body: JSON.stringify({range, values})});
 }
+/* One structural batchUpdate can carry insertRange/copyPaste/deleteRange
+   AND updateCells value writes — that is how a Diary add/qty/delete drops
+   from 3-6 sequential proxy round trips to a single write call. */
+const SHEET_ID = {diary: 8, log: 1};
+const cellData = v => v === "" || v == null ? {} :
+  {userEnteredValue: typeof v === "number" ? {numberValue: v} : {stringValue: String(v)}};
+const dateCell = ymd => { const [y,m,d] = ymd.split("-").map(Number);
+  return {userEnteredValue: {numberValue: Date.UTC(y, m-1, d)/86400000 + 25569},
+    userEnteredFormat: {numberFormat: {type:"DATE", pattern:"yyyy-mm-dd"}}}; };
+const timeCell = () => { const parts = new Intl.DateTimeFormat("en-US",
+    {timeZone:"America/Denver", hour:"numeric", minute:"2-digit", hour12:false})
+    .formatToParts(new Date());
+  const h = +parts.find(x=>x.type==="hour").value % 24,
+        min = +parts.find(x=>x.type==="minute").value;
+  return {userEnteredValue: {numberValue: (h*60+min)/1440},
+    userEnteredFormat: {numberFormat: {type:"TIME", pattern:"h:mm AM/PM"}}}; };
+const updateCellsReq = (sheetId, row, col, cells) => ({updateCells: {
+  range: {sheetId, startRowIndex: row-1, endRowIndex: row,
+    startColumnIndex: col-1, endColumnIndex: col-1+cells.length},
+  rows: [{values: cells}], fields: "userEnteredValue,userEnteredFormat.numberFormat"}});
+const NAVY = {red: 13/255, green: 42/255, blue: 74/255};
+const bottomBorderReq = (row, thick) => ({updateBorders: {
+  range: {sheetId: SHEET_ID.log, startRowIndex: row-1, endRowIndex: row,
+    startColumnIndex: 3, endColumnIndex: 21},
+  bottom: thick ? {style:"SOLID_THICK", color: NAVY} : {style:"NONE"}}});
+const structural = requests => api(":batchUpdate",
+  {method:"POST", body: JSON.stringify({requests})});
+/* After a Diary write, refresh only what changed (Diary + Today + the
+   cached Food Log) in ONE batchGet instead of reloading all 10 ranges. */
+async function reloadDiary() {
+  const [diary, today, log] = await batchGet(
+    ["'Food Diary'!A1:H46", "Today!A8:F23", "'Food Log'!D2:Q80"]);
+  diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
+  renderToday(diary, today); renderDiary(diary);
+  $("updatedAt").textContent = "Updated " +
+    new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+}
+async function ensureFresh() { if (stateStale) await load(); }
 
 /* ---------- tabs ---------- */
 // Persist the active tab so Refresh / reopening the app stays where Gary
@@ -444,25 +484,36 @@ function renderDiary(diary) {
   const saveQty = async inp => {
     if (inp.disabled || inp.dataset.saving) return;
     const newQty = num(inp.value), oldQty = num(inp.dataset.oldqty);
-    const st = $("qtyStatus-" + inp.dataset.meal);
-    const say = (msg, cls) => { if (st) { st.textContent = msg; st.className = "qtyStatus " + cls; } };
+    const say = (msg, cls) => { const st = $("qtyStatus-" + inp.dataset.meal);
+      if (st) { st.textContent = msg; st.className = "qtyStatus " + cls; } };
     if (newQty === oldQty) { say("", ""); return; }
     if (!(newQty > 0)) { say("Quantity must be more than 0 — use ✕ to delete.", "err"); return; }
     inp.dataset.saving = "1"; inp.disabled = true;
     const btn = document.querySelector(`.save[data-row="${inp.dataset.row}"]`);
     if (btn) btn.disabled = true;
     say("Saving…", "");
+    try { await ensureFresh(); } catch(e) { say("Save failed: " + e.message, "err"); return; }
+    // Optimistic: scale the cached Diary row + totals and repaint now;
+    // the sheet write + partial reload reconcile right behind it.
+    const dRow = diaryRows[+inp.dataset.row - 1];
+    const mealTotalRow = diaryRows[SECTIONS[inp.dataset.meal][1]];
+    if (dRow) { const ratio = newQty / oldQty, oldCal = num(dRow[3]);
+      dRow[1] = newQty;
+      [3,4,5,6,7].forEach(k => { if (dRow[k] !== undefined && dRow[k] !== "")
+        dRow[k] = round2(num(dRow[k]) * ratio); });
+      const dCal = num(dRow[3]) - oldCal;
+      if (mealTotalRow) mealTotalRow[3] = round2(num(mealTotalRow[3]) + dCal);
+      if (diaryRows[1]) diaryRows[1][1] = round2(num(diaryRows[1][1]) + dCal);
+      renderDiary(diaryRows); }
     try {
-      await put(`'Food Diary'!B${inp.dataset.row}`, [[newQty]]);
-      // Sheets API edits do NOT fire Apps Script onEdit: sync Log here.
-      await syncQtyToLog(inp.dataset.meal, inp.dataset.food, oldQty, newQty);
-      inp.dataset.oldqty = newQty;
+      await syncQtyToLog(inp.dataset.meal, inp.dataset.food, oldQty, newQty,
+        +inp.dataset.row);
       say(`✓ Saved ${inp.dataset.food}: ${oldQty} → ${newQty}`, "ok");
-      setTimeout(load, 900);
+      await reloadDiary();
     } catch(e) {
-      delete inp.dataset.saving; inp.disabled = false; if (btn) btn.disabled = false;
-      if (isAuthError(e)) say(e.message, "err");
-      else say("Save failed: " + String(e.message).slice(0,180), "err");
+      stateStale = true;
+      say("Save failed: " + String(e.message).slice(0,180), "err");
+      reloadDiary().catch(() => {});
     }
   };
   document.querySelectorAll(".qty").forEach(inp => {
@@ -484,86 +535,108 @@ const todayDenver = () => new Date().toLocaleDateString("en-CA",
   {timeZone:"America/Denver"}); // yyyy-mm-dd
 const round2 = v => Math.round(v * 100) / 100;
 
-async function syncQtyToLog(meal, food, oldQty, newQty) {
-  if (!(oldQty > 0) || oldQty === newQty) return;
-  const ratio = newQty / oldQty; // ratio handles unit mismatch (Diary 2 cans vs Log 24 oz)
-  const [log] = await batchGet(["'Food Log'!D2:Q80"]);
-  const today = todayDenver();
-  // Log cols relative to D: date0 time1 meal2 food3 qty4 unit5 cal6 protein7
-  // carbs8 fat9 fiber10 sugar11 sodium12 caffeine13
-  const idx = log.findIndex(r => String(r[0]) === today &&
-    r[2] === meal && r[3] === food);
-  if (idx < 0) {
-    // Diary item with no Log row (e.g. added by an old app version): create
-    // the Log row from the Library at the new quantity so they converge.
-    const lib = library.find(r =>
-      r[0].trim().toLowerCase() === food.trim().toLowerCase());
-    if (lib) { await insertLogRow(meal, food, newQty, lib); return; }
-    throw new Error(`Diary updated, but no Food Log row found for ${food} (${meal}) and it is not in the Library — tell TARS.`);
-  }
-  const r = log[idx], logRow = idx + 2;
-  const scaled = [4,6,7,8,9,10,11,12,13].map(k => round2(num(r[k]) * ratio));
-  // H:Q = qty, unit (unchanged), calories..caffeine
-  await put(`'Food Log'!H${logRow}:Q${logRow}`,
-    [[scaled[0], r[5] ?? "", ...scaled.slice(1)]]);
+/* Log row values as CellData (date/time as real serials, like USER_ENTERED
+   used to parse them — string dates would break sheet date formulas). */
+function logRowCells(meal, food, qty, lib) {
+  return [dateCell(todayDenver()), timeCell(), cellData(meal), cellData(food),
+    cellData(qty), cellData(lib[1] ?? ""),
+    ...[2,3,4,5,6,7,8,9].map(k => cellData(round2(num(lib[k]) * qty))),
+    cellData("DGF app"), cellData("Published"), cellData("Gary"), cellData("")];
 }
-
-async function insertLogRow(meal, food, qty, lib) {
-  // lib cols: Food0 Serving1 Cal2 Protein3 Carbs4 Fat5 Fiber6 Sugar7 Sodium8 Caffeine9
-  const now = new Date().toLocaleTimeString("en-US",
-    {timeZone:"America/Denver", hour:"numeric", minute:"2-digit"});
-  const values = [[todayDenver(), now, meal, food, qty, lib[1] ?? "",
-    ...[2,3,4,5,6,7,8,9].map(k => round2(num(lib[k]) * qty)),
-    "DGF app", "Published", "Gary", ""]];
-  const [log] = await batchGet(["'Food Log'!D2:G80"]);
+/* Where a new Log row goes, from the cached logRows (refreshed by every
+   load/partial reload — no extra read per add). */
+function logInsertPlan(meal) {
   const today = todayDenver();
-  const todayRows = log.map((r,i) => ({r, row:i+2}))
+  const todayRows = logRows.map((r,i) => ({r, row:i+2}))
     .filter(x => String(x.r[0]) === today);
-  // Blank today placeholder (midnight rollover): fill it, don't insert above it.
   const blank = todayRows.find(x => !x.r[3]);
-  if (blank) { await put(`'Food Log'!D${blank.row}:U${blank.row}`, values); return; }
-  // Meal order inside today's block: after last row of same/earlier meal,
-  // else before today's first row; no today block yet -> top (row 2).
+  if (blank) return {fillRow: blank.row, todayRows};
   let pos = todayRows.length ? todayRows[0].row : 2;
   for (const x of todayRows)
     if ((MEAL_ORDER[x.r[2]] ?? 9) <= (MEAL_ORDER[meal] ?? 9)) pos = x.row + 1;
-  const srcAbove = pos > 2 && todayRows.some(x => x.row === pos - 1);
-  await api(":batchUpdate", {method:"POST", body: JSON.stringify({requests:[
-    {insertRange:{range:{sheetId:1, startRowIndex:pos-1, endRowIndex:pos,
+  return {pos, todayRows,
+    isLast: !todayRows.length || pos > todayRows[todayRows.length-1].row,
+    srcAbove: pos > 2 && todayRows.some(x => x.row === pos - 1)};
+}
+/* Requests that put a Log row in meal order (placeholder fill or insert +
+   format copy + separator fix), ready to fold into a bigger batchUpdate. */
+function logInsertRequests(meal, food, qty, lib) {
+  const plan = logInsertPlan(meal);
+  const cells = logRowCells(meal, food, qty, lib);
+  if (plan.fillRow) return [updateCellsReq(SHEET_ID.log, plan.fillRow, 4, cells),
+    bottomBorderReq(plan.fillRow, true)]; // sole today row gets the separator
+  const {pos, isLast, srcAbove} = plan;
+  const reqs = [
+    {insertRange:{range:{sheetId:SHEET_ID.log, startRowIndex:pos-1, endRowIndex:pos,
       startColumnIndex:3, endColumnIndex:21}, shiftDimension:"ROWS"}},
-    {copyPaste:{source:{sheetId:1,
+    {copyPaste:{source:{sheetId:SHEET_ID.log,
         startRowIndex: srcAbove ? pos-2 : pos, endRowIndex: srcAbove ? pos-1 : pos+1,
         startColumnIndex:3, endColumnIndex:21},
-      destination:{sheetId:1, startRowIndex:pos-1, endRowIndex:pos,
+      destination:{sheetId:SHEET_ID.log, startRowIndex:pos-1, endRowIndex:pos,
         startColumnIndex:3, endColumnIndex:21},
-      pasteType:"PASTE_FORMAT"}}]})});
-  await put(`'Food Log'!D${pos}:U${pos}`, values);
+      pasteType:"PASTE_FORMAT"}},
+    updateCellsReq(SHEET_ID.log, pos, 4, cells),
+    bottomBorderReq(pos, isLast)];
+  // Separator lives under today's LAST row only: clear it off the row the
+  // new last row displaced.
+  if (isLast && srcAbove) reqs.push(bottomBorderReq(pos - 1, false));
+  return reqs;
+}
+
+async function syncQtyToLog(meal, food, oldQty, newQty, diaryRow) {
+  const ratio = newQty / oldQty; // ratio handles unit mismatch (Diary 2 cans vs Log 24 oz)
+  const today = todayDenver();
+  // logRows cols relative to D: date0 time1 meal2 food3 qty4 unit5 cal6
+  // protein7 carbs8 fat9 fiber10 sugar11 sodium12 caffeine13
+  const idx = logRows.findIndex(r => String(r[0]) === today &&
+    r[2] === meal && r[3] === food);
+  const diaryReq = updateCellsReq(SHEET_ID.diary, diaryRow, 2, [cellData(newQty)]);
+  if (idx < 0) {
+    // Diary item with no Log row: create it from the Library at the new qty.
+    const lib = library.find(r =>
+      r[0].trim().toLowerCase() === food.trim().toLowerCase());
+    if (!lib) { await structural([diaryReq]);
+      throw new Error(`Diary updated, but no Food Log row found for ${food} (${meal}) and it is not in the Library — tell TARS.`); }
+    await structural([diaryReq, ...logInsertRequests(meal, food, newQty, lib)]);
+    return;
+  }
+  const r = logRows[idx], logRow = idx + 2;
+  const scaled = [4,6,7,8,9,10,11,12,13].map(k => round2(num(r[k]) * ratio));
+  // H:Q = qty, unit (unchanged), calories..caffeine — same call as Diary B.
+  await structural([diaryReq,
+    updateCellsReq(SHEET_ID.log, logRow, 8,
+      [scaled[0], r[5] ?? "", ...scaled.slice(1)].map(cellData))]);
 }
 
 async function deleteFood(btn) {
   const {row, meal, food} = btn.dataset;
   if (!confirm(`Delete ${food} from ${meal}?`)) return;
-  btn.disabled = true;
-  // 1) Clear Diary slot A:B (A returns to =$W formula via rollover/script;
-  //    blank now so item disappears immediately)
-  await put(`'Food Diary'!A${row}:B${row}`, [["", ""]]);
-  // 2) Delete matching Food Log row (today + meal + food), D:U only
-  try {
-    const [log] = await batchGet(["'Food Log'!D2:G60"]);
-    const today = new Date().toLocaleDateString("en-CA",
-      {timeZone:"America/Denver"}); // yyyy-mm-dd
-    const idx = log.findIndex(r => String(r[0]) === today &&
-      r[2] === meal && r[3] === food);
-    if (idx >= 0) {
-      const logRow = idx + 2;
-      await api(":batchUpdate", {method:"POST", body: JSON.stringify({
-        requests:[{deleteRange:{
-          range:{sheetId:1, startRowIndex:logRow-1, endRowIndex:logRow,
-                 startColumnIndex:3, endColumnIndex:21},
-          shiftDimension:"ROWS"}}]})});
-    }
-  } catch(e) { /* Diary already cleared; Log cleanup best-effort */ }
-  setTimeout(load, 800);
+  btn.disabled = true; btn.textContent = "…";
+  await ensureFresh();
+  // Optimistic: blank the cached slot, subtract its calories, repaint.
+  const dRow = diaryRows[+row - 1], cal = dRow ? num(dRow[3]) : 0;
+  if (dRow) { diaryRows[+row - 1] = [];
+    const mt = diaryRows[SECTIONS[meal][1]];
+    if (mt) mt[3] = round2(num(mt[3]) - cal);
+    if (diaryRows[1]) diaryRows[1][1] = round2(num(diaryRows[1][1]) - cal);
+    renderDiary(diaryRows); }
+  const today = todayDenver();
+  const todayRows = logRows.map((r,i) => ({r, row:i+2}))
+    .filter(x => String(x.r[0]) === today && x.r[3]);
+  const idx = logRows.findIndex(r => String(r[0]) === today &&
+    r[2] === meal && r[3] === food);
+  const reqs = [updateCellsReq(SHEET_ID.diary, +row, 1, [cellData(""), cellData("")])];
+  if (idx >= 0) {
+    const logRow = idx + 2;
+    reqs.push({deleteRange:{range:{sheetId:SHEET_ID.log,
+      startRowIndex:logRow-1, endRowIndex:logRow,
+      startColumnIndex:3, endColumnIndex:21}, shiftDimension:"ROWS"}});
+    // Deleted today's last row: separator moves up to the new last row.
+    if (todayRows.length > 1 && logRow === todayRows[todayRows.length-1].row)
+      reqs.push(bottomBorderReq(logRow - 1, true));
+  }
+  try { await structural(reqs); await reloadDiary(); }
+  catch(e) { stateStale = true; reloadDiary().catch(() => {}); throw e; }
 }
 function renderKpis(kpi, sleep=[], helper=[], heart=[]) {
   const [labels=[], values=[], subs=[]] = kpi;
@@ -1105,12 +1178,13 @@ function renderSettings(rows) {
 
 /* ---------- load ---------- */
 async function load() {
-  const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart] =
+  const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart, log] =
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
       "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
       "'Exercise Log'!A2:L80", "Sleep!A2:T15", "Settings!A2:C20",
-      "'Heart Rate'!A2:G62"]);
+      "'Heart Rate'!A2:G62", "'Food Log'!D2:Q80"]);
+  diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
     `<option value="${esc(r[0])}">`).join("");
@@ -1128,25 +1202,55 @@ async function load() {
   $("updatedAt").textContent = "Updated " +
     new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 }
+let addingFood = false;
 async function addFood() {
+  if (addingFood) return;
   const food = $("food").value.trim(), qty = num($("qty").value) || 1,
         meal = $("meal").value;
   if (!food) return;
-  const [diary] = await batchGet(["'Food Diary'!A1:A46"]);
-  const [a,b] = SECTIONS[meal];
-  let slot = -1;
-  for (let r=a; r<=b; r++) if (!diary[r-1] || !diary[r-1][0]) { slot=r; break; }
-  if (slot < 0) { alert(meal + " is full (8 slots)."); return; }
-  const lib = library.find(r =>
-    r[0].trim().toLowerCase() === food.toLowerCase());
-  // Canonical Library name in both tabs so qty/delete matching stays exact.
-  await put(`'Food Diary'!A${slot}:B${slot}`, [[lib ? lib[0] : food, qty]]);
-  await put(`'Food Diary'!O${slot}`, [[todayDenver()]]); // seed date
-  // API edits don't fire Apps Script onEdit: insert the Food Log row here too.
-  if (lib) await insertLogRow(meal, lib[0], qty, lib);
-  else alert(`Added ${food} to the Diary only — it is not in the Food Library, so no Food Log row was created. Tell TARS to add it.`);
-  $("food").value = "";
-  setTimeout(load, 800);
+  const btn = $("add"), st = $("addStatus");
+  const say = (msg, cls="") => { if (st) { st.textContent = msg;
+    st.className = "qtyStatus " + cls; } };
+  addingFood = true; btn.disabled = true; btn.textContent = "Adding…";
+  say(`Adding ${food}…`);
+  try {
+    await ensureFresh();
+    // Slot from cached Diary state — no read round trip before writing.
+    const [a,b] = SECTIONS[meal];
+    let slot = -1;
+    for (let r=a; r<=b; r++)
+      if (!diaryRows[r-1] || !diaryRows[r-1][0]) { slot=r; break; }
+    if (slot < 0) { alert(meal + " is full (8 slots)."); say("", ""); return; }
+    const lib = library.find(r =>
+      r[0].trim().toLowerCase() === food.toLowerCase());
+    const name = lib ? lib[0] : food; // canonical name: qty/delete match exact
+    // Optimistic repaint: item + meal/day totals appear immediately.
+    const cal = lib ? round2(num(lib[2]) * qty) : 0;
+    diaryRows[slot-1] = [name, qty, lib ? lib[1] ?? "" : "", cal,
+      ...[3,4,5].map(k => lib ? round2(num(lib[k]) * qty) : 0)];
+    const mt = diaryRows[SECTIONS[meal][1]];
+    if (mt) mt[3] = round2(num(mt[3]) + cal);
+    if (diaryRows[1]) diaryRows[1][1] = round2(num(diaryRows[1][1]) + cal);
+    renderDiary(diaryRows);
+    // ONE write call: Diary A:B + seed date O, plus the Food Log row
+    // (insert/placeholder-fill + format + separator) when in Library.
+    const reqs = [
+      updateCellsReq(SHEET_ID.diary, slot, 1, [cellData(name), cellData(qty)]),
+      updateCellsReq(SHEET_ID.diary, slot, 15, [dateCell(todayDenver())])];
+    if (lib) reqs.push(...logInsertRequests(meal, name, qty, lib));
+    await structural(reqs);
+    $("food").value = "";
+    if (!lib) alert(`Added ${food} to the Diary only — it is not in the Food Library, so no Food Log row was created. Tell TARS to add it.`);
+    say(`✓ Added ${name} to ${meal}`, "ok");
+    await reloadDiary(); // partial: Diary + Today + cached Log, one call
+  } catch(e) {
+    stateStale = true;
+    say("Add failed: " + String(e.message).slice(0,180), "err");
+    reloadDiary().catch(() => {}); // resync optimistic paint with the sheet
+    throw e;
+  } finally {
+    addingFood = false; btn.disabled = false; btn.textContent = "Add to Food Diary";
+  }
 }
 /* ---------- auth: stay signed in ----------
    Google access tokens last ~1 hour max and a static PWA gets no refresh
