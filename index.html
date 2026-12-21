@@ -142,7 +142,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v51 charts-9tiles</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v52 charts-resting</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -564,7 +564,7 @@ async function deleteFood(btn) {
   } catch(e) { /* Diary already cleared; Log cleanup best-effort */ }
   setTimeout(load, 800);
 }
-function renderKpis(kpi, sleep=[], helper=[]) {
+function renderKpis(kpi, sleep=[], helper=[], heart=[]) {
   const [labels=[], values=[], subs=[]] = kpi;
   const colors = ["#1f6fd6","#0d8a43","#d98a00","#0f766e","#7b4fa6","#c0392b","#0e7c86","#0d2a4a","#5b5bd6"];
   const shortL = ["Avg calories","Avg protein","Avg caffeine","Days logged",
@@ -578,13 +578,12 @@ function renderKpis(kpi, sleep=[], helper=[]) {
   const avgSleep = nights.length ?
     (nights.reduce((a,r) => a + num(r[4]), 0) / nights.length).toFixed(1) + "h" : "—";
   tiles.push([avgSleep, "Avg sleep", "h/night · Target 7"]);
-  // Avg net calories: helper col AE (net), last 7 completed logged days
-  // (helper rows are chronological, last row is today — excluded as partial).
-  const netDays = helper.slice(0,-1).filter(r => num(r[1]) > 0).slice(-7);
-  const avgNet = netDays.length ?
-    Math.round(netDays.reduce((a,r) => a + num(r[2]), 0) / netDays.length)
-      .toLocaleString() : "—";
-  tiles.push([avgNet, "Avg net cal", "cal/day · 7 logged"]);
+  // Avg resting HR: Heart Rate col C, newest first — average of the
+  // last 10 days that have a resting value (blanks skipped, never 0).
+  const restVals = heart.map(r => num(r && r[2])).filter(v => v > 0).slice(0,10);
+  const avgRest = restVals.length ?
+    Math.round(restVals.reduce((a,b) => a + b, 0) / restVals.length) : "—";
+  tiles.push([avgRest, "Avg resting HR", "bpm · prior 10d"]);
   // Latest weight tile: show distance from the 175 lb goal.
   const lw = tiles.find(t => t[1] === "Latest weight");
   if (lw && /\d/.test(String(lw[0]))) {
@@ -598,7 +597,7 @@ function renderKpis(kpi, sleep=[], helper=[]) {
   if (ex) ex[0] = /\d/.test(String(ex[0])) ? Math.round(num(ex[0]) / 7) : "—";
   // Gary's tile order (Days logged bottom-right).
   const order = ["Latest weight","Avg weight 10d","Avg calories",
-    "Avg net cal","Exercise avg","Avg protein",
+    "Avg resting HR","Exercise avg","Avg protein",
     "Avg caffeine","Avg sleep","Days logged"];
   tiles.sort((a,b) => order.indexOf(a[1]) - order.indexOf(b[1]));
   $("kpis").innerHTML = tiles.map(([v,l,d],i) =>
@@ -1096,7 +1095,7 @@ async function load() {
     `<option value="${esc(r[0])}">`).join("");
   renderToday(diary, today);
   renderDiary(diary);
-  renderKpis(kpi, sleep, helper);
+  renderKpis(kpi, sleep, helper, heart);
   helperRows = helper.filter(r => r[0]);
   dailyRows = daily;
   renderExercise(exercise);
