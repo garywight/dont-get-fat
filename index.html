@@ -109,8 +109,8 @@ main{overflow-x:clip;position:relative;touch-action:pan-y}
 section.tab.dragging{transition:none!important;will-change:transform}
 section.tab.drag-neighbor{display:block;position:absolute;left:16px;right:16px;transition:none!important;will-change:transform}
 section.tab.settling{transition:transform .28s cubic-bezier(.22,.9,.28,1)!important}
-#calCard{margin-top:44px;border-top:3px solid var(--navy)}
-#calCard>h2{text-align:center;font-size:18px;margin-bottom:14px}
+#calCard{margin-top:56px}
+#calCard>h2{text-align:center;font-size:21px;margin-bottom:16px}
 .calHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .calHead .calTitle{font-weight:700;color:var(--navy);font-size:17px}
 .calNav{background:#e8eff7;color:var(--navy);border:none;border-radius:10px;
@@ -181,7 +181,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v60 swipe-width</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v61 cholesterol</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -436,7 +436,7 @@ const structural = requests => api(":batchUpdate",
    cached Food Log) in ONE batchGet instead of reloading all 10 ranges. */
 async function reloadDiary() {
   const [diary, today, log] = await batchGet(
-    ["'Food Diary'!A1:H46", "Today!A8:F23", "'Food Log'!D2:Q80"]);
+    ["'Food Diary'!A1:H46", "Today!A8:F24", "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
   renderToday(diary, today); renderDiary(diary);
   $("updatedAt").textContent = "Updated " +
@@ -1432,7 +1432,7 @@ function renderSettings(rows) {
 async function load() {
   const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart, log] =
     await batchGet([
-      "'Food Diary'!A1:H46", "Today!A8:F23", "'Food Library'!A2:J500",
+      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:J500",
       "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
       "'Exercise Log'!A2:L80", "Sleep!A2:T15", "Settings!A2:C20",
       "'Heart Rate'!A2:G62", "'Food Log'!D2:Q80"]);
