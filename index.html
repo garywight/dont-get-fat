@@ -102,6 +102,14 @@ nav#tabs button{flex:1;background:transparent;border-radius:0;padding:12px 6px;
 nav#tabs button.active{color:#fff;box-shadow:inset 0 3px 0 var(--amber)}
 nav#tabs .sym{display:inline-block;width:1.15em;margin-right:3px;text-align:center;font-size:13px;line-height:1;vertical-align:-1px;color:inherit}
 section.tab{display:none}section.tab.active{display:block}
+main{overflow-x:clip}
+section.tab.slide-from-left{animation:tabInLeft .32s cubic-bezier(.22,.9,.28,1);will-change:transform,opacity}
+section.tab.slide-from-right{animation:tabInRight .32s cubic-bezier(.22,.9,.28,1);will-change:transform,opacity}
+@keyframes tabInLeft{from{transform:translateX(-56px);opacity:.25}to{transform:translateX(0);opacity:1}}
+@keyframes tabInRight{from{transform:translateX(56px);opacity:.25}to{transform:translateX(0);opacity:1}}
+nav#tabs button{transition:color .25s ease,box-shadow .25s ease}
+@media(prefers-reduced-motion:reduce){
+ section.tab.slide-from-left,section.tab.slide-from-right{animation:none}}
 .pill{display:inline-block;background:#e8eff7;border-radius:999px;padding:2px 10px;
  font-size:13px;margin-left:6px}
 @media(min-width:760px){main{padding-bottom:40px}
@@ -143,7 +151,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v56 swipe-tabs</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v57 butter-tabs</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -399,12 +407,27 @@ async function ensureFresh() { if (stateStale) await load(); }
 /* ---------- tabs ---------- */
 // Persist the active tab so Refresh / reopening the app stays where Gary
 // left it instead of bouncing back to Today.
-function activateTab(name, {scroll = true} = {}) {
+function activateTab(name, {scroll = true, dir = 0} = {}) {
   const btns = [...document.querySelectorAll("nav#tabs button")];
   if (!btns.some(b => b.dataset.tab === name)) name = "today";
+  const prev = btns.find(b => b.classList.contains("active"))?.dataset.tab;
+  if (!dir && prev && prev !== name)
+    dir = Math.sign(btns.findIndex(b => b.dataset.tab === name) -
+                    btns.findIndex(b => b.dataset.tab === prev));
   btns.forEach(x => x.classList.toggle("active", x.dataset.tab === name));
-  document.querySelectorAll("section.tab").forEach(sec =>
-    sec.classList.toggle("active", sec.id === "tab-" + name));
+  document.querySelectorAll("section.tab").forEach(sec => {
+    const on = sec.id === "tab-" + name;
+    sec.classList.toggle("active", on);
+    sec.classList.remove("slide-from-left", "slide-from-right");
+    if (on && dir && prev !== name) {
+      void sec.offsetWidth; // restart animation
+      // Moving right: new tab trails in from the left, and vice versa.
+      sec.classList.add(dir > 0 ? "slide-from-left" : "slide-from-right");
+      sec.addEventListener("animationend", () =>
+        sec.classList.remove("slide-from-left", "slide-from-right"),
+        {once:true});
+    }
+  });
   try { localStorage.setItem("dgf_active_tab", name); } catch(e) {}
   if (name === "charts") drawCharts();
   if (name === "exercise") drawExercise();
@@ -450,7 +473,7 @@ document.querySelectorAll("nav#tabs button").forEach(b =>
     let i = names.indexOf(current);
     if (i < 0) i = 0;
     i = (i + (dx < 0 ? -1 : 1) + names.length) % names.length;
-    activateTab(names[i]);
+    activateTab(names[i], {dir: dx < 0 ? -1 : 1});
   }, {passive:true});
 })();
 
