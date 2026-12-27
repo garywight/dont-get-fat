@@ -13,7 +13,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Roboto:wght@400;500;700&display=swap');
 :root{--navy:#0d2a4a;--blue:#1f6fd6;--amber:#f5a623;--mut:#5a6b7d;--line:#d7e1ec;--good:#0d8a43;--bad:#c0392b}
 *{box-sizing:border-box}
-body{margin:0;font-family:Roboto,system-ui,sans-serif;color:var(--navy);
+body{margin:0;overflow-x:clip;font-family:Roboto,system-ui,sans-serif;color:var(--navy);
  background:linear-gradient(180deg,#f4f8fc,#fff 320px);min-height:100vh}
 header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--navy);
  color:#fff;border-bottom:4px solid var(--amber);position:sticky;top:0;z-index:20}
@@ -51,7 +51,7 @@ h2{font-family:Archivo,sans-serif;text-transform:uppercase;letter-spacing:.6px;
 button{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:12px 18px;
  font-size:16px;cursor:pointer;font-family:Archivo,sans-serif;font-weight:700;letter-spacing:.4px}
 button:active{transform:scale(.98)}
-input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%}
+input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%}
 .form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}
 @media(max-width:560px){.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
 /* Diary: standardized fixed widths — nothing resizes with content/calorie digits */
@@ -82,17 +82,23 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
  grid-template-columns:minmax(0,1fr) 64px 34px 46px 34px}
 .mealRow:has(+.qtyStatus){border-bottom:0}
 .mealFood{min-width:0;overflow-wrap:break-word}
-.mealRow .qty{width:64px;min-width:0;padding:6px 2px;font-variant-numeric:tabular-nums}
+.mealRow .qty{width:64px;min-width:0;padding:6px 2px;font-size:16px;font-variant-numeric:tabular-nums}
 .mealRow .save{width:34px;height:36px;padding:0;margin:0}
 .mealCal{width:46px;text-align:right;white-space:nowrap;
  font-variant-numeric:tabular-nums}
 .mealRow .del{width:34px;height:36px;padding:0;margin:0}
 .mealAdd{display:grid;width:100%;align-items:center;gap:4px;padding-top:8px;
- grid-template-columns:minmax(0,1fr) 64px 40px}
-.mealAdd input{min-width:0;width:100%;padding:7px 8px;font-size:14px}
-.mealAdd .mealAddQty{width:64px;text-align:center;padding:7px 2px;
+ grid-template-columns:72px minmax(0,1fr) 40px}
+.mealAdd .mealAddFood{grid-column:1/-1}
+/* 16px minimum on every entry control: smaller text makes mobile browsers
+   auto-zoom on focus and strand the page enlarged (v62 bug). */
+.mealAdd input,.mealAdd select{min-width:0;width:100%;padding:7px 8px;font-size:16px}
+.mealAdd .mealAddQty{text-align:center;padding:7px 2px;
  font-variant-numeric:tabular-nums}
-.mealAdd button{width:40px;height:36px;padding:0;margin:0;font-size:18px;line-height:1}
+.mealAdd .mealAddUnit{padding:7px 4px}
+.mealAdd button{width:40px;height:38px;padding:0;margin:0;font-size:18px;line-height:1}
+.mealAddHint{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.35}
+.mealAddHint:empty{display:none}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .libTable{table-layout:fixed}
 .libTable td,.libTable th{overflow-wrap:break-word;vertical-align:top}
@@ -187,7 +193,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v62 meal-entry</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v63 units</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -713,6 +719,141 @@ function renderToday(diary, today) {
     : `<div class="mut">No metrics yet today.</div>`;
 }
 const addDrafts = {};
+
+/* ---------- portion units for Diary entry ----------
+   Quantity means what the unit selector says — never a bare number.
+   The selector defaults to the Library serving unit (qty prefilled with
+   the serving amount, so 12 fl oz can starts at 12), offers the other
+   units in that dimension, and approximate weight<->volume conversions
+   using a food-density estimate (marked ~). Count servings (piece,
+   slice, can with no size) offer "serving" only. Whatever is entered
+   converts back to Library servings for Diary/Log. */
+const VOL_ML = {cup:236.588, tbsp:14.787, tsp:4.929, floz:29.574, ml:1, liter:1000};
+const WT_G = {g:1, oz:28.3495, lb:453.592, kg:1000};
+const UNIT_LABEL = {serving:"serving", cup:"cup", tbsp:"tbsp", tsp:"tsp",
+  floz:"fl oz", ml:"ml", liter:"liter", g:"g", oz:"oz", lb:"lb", kg:"kg"};
+const findLib = food => library.find(r =>
+  r[0].trim().toLowerCase() === String(food||"").trim().toLowerCase());
+function parseServing(serving) {
+  const t = String(serving||"").trim().toLowerCase();
+  if (!t) return null;
+  const unitOf = w => {
+    if (/^(fl\.?\s*oz|fluid\s+ounces?|floz)\b/.test(w)) return "floz";
+    if (/^(tbsp|tablespoons?|tbs)\b/.test(w)) return "tbsp";
+    if (/^(tsp|teaspoons?)\b/.test(w)) return "tsp";
+    if (/^cups?\b/.test(w)) return "cup";
+    if (/^(ml|milliliters?|millilitres?)\b/.test(w)) return "ml";
+    if (/^(liters?|litres?|l)\b/.test(w)) return "liter";
+    if (/^(kg|kilograms?)\b/.test(w)) return "kg";
+    if (/^(g|grams?)\b/.test(w)) return "g";
+    if (/^(oz|ounces?)\b/.test(w)) return "oz";
+    if (/^(lbs?|pounds?)\b/.test(w)) return "lb";
+    return null;
+  };
+  const qtyOf = q => {
+    if (!q) return 1;
+    q = q.trim();
+    const mixed = q.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+    if (mixed) return +mixed[1] + (+mixed[2])/(+mixed[3]);
+    const frac = q.match(/^(\d+)\/(\d+)$/);
+    if (frac) return (+frac[1])/(+frac[2]);
+    return parseFloat(q) || 1;
+  };
+  // "1 can (355 ml)" / "1 serving (28 g)": the parenthetical size rules.
+  const paren = t.match(/\((\d*\.?\d+|\d+\/\d+)\s*([a-z][a-z .]*?)\)/);
+  if (paren) { const u = unitOf(paren[2].trim());
+    if (u) return {qty: qtyOf(paren[1]), unit: u}; }
+  const m = t.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+)?\s*(.*)$/);
+  const unit = m && unitOf(m[2].trim());
+  return unit ? {qty: qtyOf(m[1]), unit} : null;
+}
+const unitDim = u => u in VOL_ML ? "vol" : u in WT_G ? "wt" : null;
+/* Approximate grams per cup, for weight<->volume entry only. Moist cooked
+   foods sit near water (240); the exceptions below are the big misses. */
+function densityGPerCup(name) {
+  const n = String(name||"").toLowerCase();
+  const table = [
+    [/popcorn/, 8], [/salad|lettuce|spinach|greens/, 35],
+    [/cereal|granola/, 45], [/ice cream|frozen yogurt/, 140],
+    [/shredded cheese|grated cheese/, 113], [/flour/, 125],
+    [/sugar/, 200], [/mashed potato/, 210], [/cooked rice|rice, cooked/, 185],
+    [/pasta|noodle|macaroni/, 140], [/oats|oatmeal/, 90],
+    [/peanut butter/, 258], [/honey|syrup/, 330], [/oil|butter/, 227],
+    [/milk|yogurt|shake|soda|juice|water/, 245]];
+  for (const [re, d] of table) if (re.test(n)) return d;
+  return 240;
+}
+function unitOptions(lib) {
+  const p = lib && parseServing(lib[1]);
+  if (!p) return [{v:"serving", label:"serving"}];
+  const same = unitDim(p.unit) === "vol"
+    ? ["cup","tbsp","tsp","floz","ml"] : ["g","oz","lb"];
+  const cross = unitDim(p.unit) === "vol" ? ["g","oz"] : ["cup","tbsp"];
+  const ordered = [p.unit, ...same.filter(u => u !== p.unit), ...cross];
+  return ordered.map(u => ({v:u,
+    label: (cross.includes(u) ? "~" : "") + UNIT_LABEL[u]}));
+}
+/* Entered qty+unit -> Library servings. */
+function toServings(lib, qty, unit) {
+  const p = lib && parseServing(lib[1]);
+  if (!p || unit === "serving" || !(qty > 0)) return qty;
+  const dens = densityGPerCup(lib[0]);
+  const toBase = (q, u) => unitDim(u) === "vol" ? q * VOL_ML[u] : q * WT_G[u];
+  let entered = toBase(qty, unit);
+  if (unitDim(unit) !== unitDim(p.unit)) // cross-dimension via density
+    entered = unitDim(unit) === "vol"
+      ? entered / VOL_ML.cup * dens        // ml -> g
+      : entered / dens * VOL_ML.cup;       // g -> ml
+  return entered / toBase(p.qty, p.unit);
+}
+/* Servings -> amount in a unit (prefill when the unit selector changes,
+   so the portion stays the same and only its label changes). */
+function fromServings(lib, servings, unit) {
+  const p = lib && parseServing(lib[1]);
+  if (!p || unit === "serving") return servings;
+  const dens = densityGPerCup(lib[0]);
+  let base = servings * (unitDim(p.unit) === "vol"
+    ? p.qty * VOL_ML[p.unit] : p.qty * WT_G[p.unit]);
+  if (unitDim(unit) !== unitDim(p.unit))
+    base = unitDim(p.unit) === "vol"
+      ? base / VOL_ML.cup * dens : base / dens * VOL_ML.cup;
+  return base / (unitDim(unit) === "vol" ? VOL_ML[unit] : WT_G[unit]);
+}
+const fmtAmt = v => String(Math.round(v * 100) / 100);
+function mealAddHintText(meal) {
+  const foodEl = document.querySelector(`.mealAddFood[data-meal="${meal}"]`);
+  const qtyEl = document.querySelector(`.mealAddQty[data-meal="${meal}"]`);
+  const unitEl = document.querySelector(`.mealAddUnit[data-meal="${meal}"]`);
+  if (!foodEl || !foodEl.value.trim()) return "";
+  const lib = findLib(foodEl.value);
+  if (!lib) return "Not in Library — quantity counts as servings; tell TARS to add it.";
+  const qty = num(qtyEl && qtyEl.value), unit = unitEl ? unitEl.value : "serving";
+  const servings = toServings(lib, qty, unit);
+  const cal = Math.round(num(lib[2]) * servings);
+  return `Library serving: ${lib[1] || "1 serving"} = ${Math.round(num(lib[2]))} cal` +
+    (qty > 0 ? ` · ${fmtAmt(qty)} ${UNIT_LABEL[unit] || unit} ≈ ${fmtAmt(servings)} serving${servings === 1 ? "" : "s"} · ${cal} cal` : "");
+}
+function refreshMealAdd(meal, resetPortion) {
+  const foodEl = document.querySelector(`.mealAddFood[data-meal="${meal}"]`);
+  const qtyEl = document.querySelector(`.mealAddQty[data-meal="${meal}"]`);
+  const unitEl = document.querySelector(`.mealAddUnit[data-meal="${meal}"]`);
+  const hintEl = document.querySelector(`.mealAddHint[data-meal="${meal}"]`);
+  if (!foodEl || !qtyEl || !unitEl) return;
+  const lib = findLib(foodEl.value);
+  const key = lib ? lib[0] : "";
+  if (unitEl.dataset.food !== key) { // new food: rebuild units, default portion
+    unitEl.dataset.food = key;
+    unitEl.innerHTML = unitOptions(lib).map(o =>
+      `<option value="${o.v}">${esc(o.label)}</option>`).join("");
+    const p = lib && parseServing(lib[1]);
+    unitEl.value = p ? p.unit : "serving";
+    unitEl.dataset.unit = unitEl.value;
+    if (resetPortion) qtyEl.value = p ? fmtAmt(p.qty) : "1";
+  }
+  if (hintEl) hintEl.textContent = mealAddHintText(meal);
+  const d = addDrafts[meal] || (addDrafts[meal] = {});
+  d.food = foodEl.value; d.qty = qtyEl.value; d.unit = unitEl.value;
+}
 function renderDiary(diary) {
   const eaten = num(diary[1]?.[1] ?? 0);
   $("diaryTotal").textContent = eaten.toLocaleString() + " cal";
@@ -727,7 +868,13 @@ function renderDiary(diary) {
            data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}"
            data-oldqty="${esc(r[1]??1)}" aria-label="Quantity for ${esc(r[0])}"><button class="save" data-row="${row}" aria-label="Save quantity for ${esc(r[0])}">✓</button><b class="mealCal">${esc(r[3]||0)}</b><button class="del" data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}" aria-label="Delete ${esc(r[0])}">✕</button></div>`).join("")
         : `<div class="mut">Nothing yet</div>`) +
-      `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(addDrafts[meal]||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" inputmode="decimal" step="any" min="0" value="1" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button></div>` +
+      (() => { const d = addDrafts[meal] || {}, dLib = findLib(d.food || ""),
+          dP = dLib && parseServing(dLib[1]),
+          dUnit = d.unit || (dP ? dP.unit : "serving"),
+          dQty = d.qty ?? (dP ? fmtAmt(dP.qty) : "1");
+        return `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
+          unitOptions(dLib).map(o => `<option value="${o.v}"${o.v===dUnit?" selected":""}>${esc(o.label)}</option>`).join("") +
+          `</select><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button><div class="mealAddHint" data-meal="${meal}"></div></div>`; })() +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
   }).join("");
   const saveQty = async inp => {
@@ -777,14 +924,34 @@ function renderDiary(diary) {
   document.querySelectorAll(".del").forEach(btn => btn.onclick = () =>
     deleteFood(btn).catch(e => alert(e.message)));
   document.querySelectorAll(".mealAddFood").forEach(inp => {
-    inp.oninput = () => { addDrafts[inp.dataset.meal] = inp.value; };
+    inp.oninput = () => refreshMealAdd(inp.dataset.meal, true);
     inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
       addFood(inp.dataset.meal).catch(err => alert(err.message)); } };
   });
   document.querySelectorAll(".mealAddQty").forEach(inp => {
+    inp.oninput = () => refreshMealAdd(inp.dataset.meal, false);
     inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
       addFood(inp.dataset.meal).catch(err => alert(err.message)); } };
   });
+  document.querySelectorAll(".mealAddUnit").forEach(sel => {
+    sel.onchange = () => { // same portion, new label: convert the number
+      const meal = sel.dataset.meal,
+        foodEl = document.querySelector(`.mealAddFood[data-meal="${meal}"]`),
+        qtyEl = document.querySelector(`.mealAddQty[data-meal="${meal}"]`),
+        lib = foodEl && findLib(foodEl.value),
+        prev = sel.dataset.unit || sel.value;
+      if (lib && qtyEl && num(qtyEl.value) > 0 && prev !== sel.value)
+        qtyEl.value = fmtAmt(fromServings(lib,
+          toServings(lib, num(qtyEl.value), prev), sel.value));
+      sel.dataset.unit = sel.value;
+      refreshMealAdd(meal, false); };
+    sel.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
+      addFood(sel.dataset.meal).catch(err => alert(err.message)); } };
+  });
+  Object.keys(SECTIONS).forEach(meal => { // hints for restored drafts
+    const sel = document.querySelector(`.mealAddUnit[data-meal="${meal}"]`);
+    if (sel) sel.dataset.unit = sel.value;
+    refreshMealAdd(meal, false); });
   document.querySelectorAll(".mealAddBtn").forEach(btn => btn.onclick = () =>
     addFood(btn.dataset.meal).catch(err => alert(err.message)));
 }
@@ -797,11 +964,11 @@ const round2 = v => Math.round(v * 100) / 100;
 
 /* Log row values as CellData (date/time as real serials, like USER_ENTERED
    used to parse them — string dates would break sheet date formulas). */
-function logRowCells(meal, food, qty, lib) {
+function logRowCells(meal, food, qty, lib, note="") {
   return [dateCell(todayDenver()), timeCell(), cellData(meal), cellData(food),
     cellData(qty), cellData(lib[1] ?? ""),
     ...[2,3,4,5,6,7,8,9].map(k => cellData(round2(num(lib[k]) * qty))),
-    cellData("DGF app"), cellData("Published"), cellData("Gary"), cellData("")];
+    cellData("DGF app"), cellData("Published"), cellData("Gary"), cellData(note)];
 }
 /* Where a new Log row goes, from the cached logRows (refreshed by every
    load/partial reload — no extra read per add). */
@@ -820,9 +987,9 @@ function logInsertPlan(meal) {
 }
 /* Requests that put a Log row in meal order (placeholder fill or insert +
    format copy + separator fix), ready to fold into a bigger batchUpdate. */
-function logInsertRequests(meal, food, qty, lib) {
+function logInsertRequests(meal, food, qty, lib, note="") {
   const plan = logInsertPlan(meal);
-  const cells = logRowCells(meal, food, qty, lib);
+  const cells = logRowCells(meal, food, qty, lib, note);
   if (plan.fillRow) return [updateCellsReq(SHEET_ID.log, plan.fillRow, 4, cells),
     bottomBorderReq(plan.fillRow, true)]; // sole today row gets the separator
   const {pos, isLast, srcAbove} = plan;
@@ -1468,8 +1635,10 @@ async function addFood(meal) {
   if (addingFood) return;
   const foodEl = document.querySelector(`.mealAddFood[data-meal="${meal}"]`);
   const qtyEl = document.querySelector(`.mealAddQty[data-meal="${meal}"]`);
+  const unitEl = document.querySelector(`.mealAddUnit[data-meal="${meal}"]`);
   const food = foodEl ? foodEl.value.trim() : "",
-        qty = (qtyEl && num(qtyEl.value)) || 1;
+        enteredQty = (qtyEl && num(qtyEl.value)) || 1,
+        enteredUnit = unitEl ? unitEl.value : "serving";
   if (!food) { if (foodEl) foodEl.focus(); return; }
   const btn = document.querySelector(`.mealAddBtn[data-meal="${meal}"]`);
   const say = (msg, cls="") => { const st = $("qtyStatus-" + meal);
@@ -1484,9 +1653,17 @@ async function addFood(meal) {
     for (let r=a; r<=b; r++)
       if (!diaryRows[r-1] || !diaryRows[r-1][0]) { slot=r; break; }
     if (slot < 0) { alert(meal + " is full (8 slots)."); say("", ""); return; }
-    const lib = library.find(r =>
-      r[0].trim().toLowerCase() === food.toLowerCase());
+    const lib = findLib(food);
     const name = lib ? lib[0] : food; // canonical name: qty/delete match exact
+    // Diary/Log quantity is Library servings; the entered amount+unit
+    // rides along in the Log note whenever it is not plain servings.
+    const qty = lib ? Math.round(toServings(lib, enteredQty, enteredUnit) * 10000) / 10000
+                    : enteredQty;
+    const p = lib && parseServing(lib[1]);
+    const note = lib && !(enteredUnit === (p ? p.unit : "serving") &&
+        Math.abs(enteredQty - (p ? p.qty : 1)) < 1e-9)
+      ? `Entered ${fmtAmt(enteredQty)} ${UNIT_LABEL[enteredUnit] || enteredUnit} (≈${fmtAmt(qty)} serving${qty === 1 ? "" : "s"})`
+      : "";
     // Optimistic repaint: item + meal/day totals appear immediately.
     const cal = lib ? round2(num(lib[2]) * qty) : 0;
     diaryRows[slot-1] = [name, qty, lib ? lib[1] ?? "" : "", cal,
@@ -1500,11 +1677,11 @@ async function addFood(meal) {
     const reqs = [
       updateCellsReq(SHEET_ID.diary, slot, 1, [cellData(name), cellData(qty)]),
       updateCellsReq(SHEET_ID.diary, slot, 15, [dateCell(todayDenver())])];
-    if (lib) reqs.push(...logInsertRequests(meal, name, qty, lib));
+    if (lib) reqs.push(...logInsertRequests(meal, name, qty, lib, note));
     await structural(reqs);
     delete addDrafts[meal];
     if (!lib) alert(`Added ${food} to the Diary only — it is not in the Food Library, so no Food Log row was created. Tell TARS to add it.`);
-    say(`✓ Added ${name} to ${meal}`, "ok");
+    say(`✓ Added ${name} (${fmtAmt(enteredQty)} ${UNIT_LABEL[enteredUnit] || enteredUnit}) to ${meal}`, "ok");
     await reloadDiary(); // partial: Diary + Today + cached Log, one call
   } catch(e) {
     stateStale = true;
