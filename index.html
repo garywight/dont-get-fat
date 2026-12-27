@@ -87,6 +87,12 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
 .mealCal{width:46px;text-align:right;white-space:nowrap;
  font-variant-numeric:tabular-nums}
 .mealRow .del{width:34px;height:36px;padding:0;margin:0}
+.mealAdd{display:grid;width:100%;align-items:center;gap:4px;padding-top:8px;
+ grid-template-columns:minmax(0,1fr) 64px 40px}
+.mealAdd input{min-width:0;width:100%;padding:7px 8px;font-size:14px}
+.mealAdd .mealAddQty{width:64px;text-align:center;padding:7px 2px;
+ font-variant-numeric:tabular-nums}
+.mealAdd button{width:40px;height:36px;padding:0;margin:0;font-size:18px;line-height:1}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .libTable{table-layout:fixed}
 .libTable td,.libTable th{overflow-wrap:break-word;vertical-align:top}
@@ -181,7 +187,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v61 cholesterol</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v62 meal-entry</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -223,18 +229,7 @@ canvas.mini{height:180px}
 
 <section class="tab" id="tab-diary">
 <div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div></div>
-<div class="card diaryEntry">
-<h2>Log food</h2>
-<div class="form">
-<input id="food" list="libraryList" placeholder="Food (from your Library)" autocomplete="off">
 <datalist id="libraryList"></datalist>
-<input id="qty" type="number" step="any" value="1" aria-label="Quantity">
-<select id="meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option></select>
-<button id="add">Add to Food Diary</button>
-<p class="qtyStatus" id="addStatus"></p>
-</div>
-<p class="mut">Writes to the Food Diary and Food Log together. Edit any quantity below and both update. New foods not in the Library: ask TARS.</p>
-</div>
 <div id="meals"></div>
 <div class="card" id="calCard">
 <h2>Calendar View</h2>
@@ -717,6 +712,7 @@ function renderToday(diary, today) {
       <td class="num">${esc(r[3]??"")}</td></tr>`).join("") + `</table>`
     : `<div class="mut">No metrics yet today.</div>`;
 }
+const addDrafts = {};
 function renderDiary(diary) {
   const eaten = num(diary[1]?.[1] ?? 0);
   $("diaryTotal").textContent = eaten.toLocaleString() + " cal";
@@ -731,6 +727,7 @@ function renderDiary(diary) {
            data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}"
            data-oldqty="${esc(r[1]??1)}" aria-label="Quantity for ${esc(r[0])}"><button class="save" data-row="${row}" aria-label="Save quantity for ${esc(r[0])}">✓</button><b class="mealCal">${esc(r[3]||0)}</b><button class="del" data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}" aria-label="Delete ${esc(r[0])}">✕</button></div>`).join("")
         : `<div class="mut">Nothing yet</div>`) +
+      `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(addDrafts[meal]||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" inputmode="decimal" step="any" min="0" value="1" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button></div>` +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
   }).join("");
   const saveQty = async inp => {
@@ -779,6 +776,17 @@ function renderDiary(diary) {
   });
   document.querySelectorAll(".del").forEach(btn => btn.onclick = () =>
     deleteFood(btn).catch(e => alert(e.message)));
+  document.querySelectorAll(".mealAddFood").forEach(inp => {
+    inp.oninput = () => { addDrafts[inp.dataset.meal] = inp.value; };
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
+      addFood(inp.dataset.meal).catch(err => alert(err.message)); } };
+  });
+  document.querySelectorAll(".mealAddQty").forEach(inp => {
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
+      addFood(inp.dataset.meal).catch(err => alert(err.message)); } };
+  });
+  document.querySelectorAll(".mealAddBtn").forEach(btn => btn.onclick = () =>
+    addFood(btn.dataset.meal).catch(err => alert(err.message)));
 }
 
 /* ---------- Diary <-> Food Log sync (app-side; API edits skip onEdit) ---------- */
@@ -1456,15 +1464,17 @@ async function load() {
     new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 }
 let addingFood = false;
-async function addFood() {
+async function addFood(meal) {
   if (addingFood) return;
-  const food = $("food").value.trim(), qty = num($("qty").value) || 1,
-        meal = $("meal").value;
-  if (!food) return;
-  const btn = $("add"), st = $("addStatus");
-  const say = (msg, cls="") => { if (st) { st.textContent = msg;
-    st.className = "qtyStatus " + cls; } };
-  addingFood = true; btn.disabled = true; btn.textContent = "Adding…";
+  const foodEl = document.querySelector(`.mealAddFood[data-meal="${meal}"]`);
+  const qtyEl = document.querySelector(`.mealAddQty[data-meal="${meal}"]`);
+  const food = foodEl ? foodEl.value.trim() : "",
+        qty = (qtyEl && num(qtyEl.value)) || 1;
+  if (!food) { if (foodEl) foodEl.focus(); return; }
+  const btn = document.querySelector(`.mealAddBtn[data-meal="${meal}"]`);
+  const say = (msg, cls="") => { const st = $("qtyStatus-" + meal);
+    if (st) { st.textContent = msg; st.className = "qtyStatus " + cls; } };
+  addingFood = true; if (btn) { btn.disabled = true; btn.textContent = "…"; }
   say(`Adding ${food}…`);
   try {
     await ensureFresh();
@@ -1492,7 +1502,7 @@ async function addFood() {
       updateCellsReq(SHEET_ID.diary, slot, 15, [dateCell(todayDenver())])];
     if (lib) reqs.push(...logInsertRequests(meal, name, qty, lib));
     await structural(reqs);
-    $("food").value = "";
+    delete addDrafts[meal];
     if (!lib) alert(`Added ${food} to the Diary only — it is not in the Food Library, so no Food Log row was created. Tell TARS to add it.`);
     say(`✓ Added ${name} to ${meal}`, "ok");
     await reloadDiary(); // partial: Diary + Today + cached Log, one call
@@ -1502,7 +1512,9 @@ async function addFood() {
     reloadDiary().catch(() => {}); // resync optimistic paint with the sheet
     throw e;
   } finally {
-    addingFood = false; btn.disabled = false; btn.textContent = "Add to Food Diary";
+    addingFood = false;
+    const b2 = document.querySelector(`.mealAddBtn[data-meal="${meal}"]`);
+    if (b2) { b2.disabled = false; b2.textContent = "+"; }
   }
 }
 /* ---------- auth: stay signed in ----------
@@ -1673,7 +1685,6 @@ $("proxyClear").onclick = () => {
   $("proxyStatus").textContent = "Proxy cleared — back to Google sign-in on next open.";
 };
 reflectProxy();
-$("add").onclick = () => addFood().catch(e => alert(e.message));
 let refreshing = false;
 $("refreshBtn").onclick = async () => {
   if (refreshing) return; // ignore double-taps while a load is in flight
