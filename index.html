@@ -122,7 +122,19 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
 .masterRow button{padding:9px 14px;font-size:14px;white-space:nowrap}
 .catGrid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .catGrid button{background:#e8eff7;color:var(--navy);padding:9px 13px;font-size:14px}
-#barcodeCard video{width:100%;border-radius:14px;background:#0d2a4a;aspect-ratio:4/3;object-fit:cover}
+#barcodeCard video{width:100%;border-radius:14px;background:#0d2a4a;aspect-ratio:4/3;object-fit:cover;display:block}
+.bcWrap{position:relative}
+.bcAim{position:absolute;left:7%;right:7%;top:24%;height:52%;border:3px solid rgba(255,255,255,.92);
+ border-radius:14px;box-shadow:0 0 0 999px rgba(13,42,74,.28);pointer-events:none}
+.bcAim:after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#e4572e;opacity:.9}
+#bcSnapImg{width:100%;border-radius:14px;display:block}
+.mealScanBtn{width:100%;margin-top:8px;background:#e8eff7;color:var(--navy);padding:10px;font-size:15px}
+.bcControls{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:10px}
+.bcControls button{padding:12px 14px}
+#bcSnap{font-size:17px}
+.bcFile{display:inline-flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;
+ font-family:Archivo,sans-serif;font-weight:700;border-radius:12px;padding:12px 14px;cursor:pointer}
+@media(max-width:560px){.bcControls{grid-template-columns:1fr auto}.bcControls .bcFile{grid-column:1/-1}}
 .bcRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 .bcRow3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}
 @media(max-width:560px){.bcRow3{grid-template-columns:1fr 1fr}.bcRow3 button{grid-column:1/-1}}
@@ -234,7 +246,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v78 master-library</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v79 barcode-fix</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -275,11 +287,13 @@ canvas.mini{height:180px}
 </section>
 
 <section class="tab" id="tab-diary">
-<div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div>
-<button id="scanBtn" style="margin-top:10px">▦ Scan barcode</button></div>
-<div class="card" id="barcodeCard" hidden><h2>Barcode reader</h2>
-<video id="bcVideo" playsinline muted></video>
+<div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div></div>
+<div class="card" id="barcodeCard" hidden><h2 id="bcTitle">Barcode reader</h2>
+<div class="bcWrap"><video id="bcVideo" playsinline muted></video><div class="bcAim" aria-hidden="true"></div></div>
+<img id="bcSnapImg" alt="Snapped barcode photo" hidden>
+<canvas id="bcCanvas" hidden></canvas>
 <p class="mut" id="bcStatus">Point the camera at a barcode…</p>
+<div class="bcControls"><button id="bcSnap">📸 Snap photo</button><button id="bcTorch" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
 <div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup">Look up</button></div>
 <div id="bcResult"></div>
 <button id="bcClose" style="background:var(--blue);margin-top:10px">Close scanner</button></div>
@@ -970,6 +984,7 @@ function renderDiary(diary) {
         return `<div class="mealAdd"><div class="mealAddWrap"><input class="mealAddFood" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><div class="foodDrop" data-meal="${meal}" hidden></div></div><input class="mealAddQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" autocomplete="off" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
           unitOptions(dLib).map(o => `<option value="${o.v}"${o.v===dUnit?" selected":""}>${esc(o.label)}</option>`).join("") +
           `</select><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button><div class="mealAddHint" data-meal="${meal}"></div></div>`; })() +
+      `<button class="mealScanBtn" data-meal="${meal}">▦ Scan barcode for ${meal}</button>` +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
   }).join("");
   const saveQty = async inp => {
@@ -1051,6 +1066,8 @@ function renderDiary(diary) {
     refreshMealAdd(meal, false); });
   document.querySelectorAll(".mealAddBtn").forEach(btn => btn.onclick = () =>
     addFood(btn.dataset.meal).catch(err => alert(err.message)));
+  document.querySelectorAll(".mealScanBtn").forEach(btn => btn.onclick = () =>
+    startBarcode(btn.dataset.meal));
 }
 
 /* ---------- Diary <-> Food Log sync (app-side; API edits skip onEdit) ---------- */
@@ -2294,29 +2311,65 @@ function initMasterLibrary() {
   };
 }
 
-/* Barcode reader: BarcodeDetector where available (Chrome/Android),
-   ZXing CDN fallback (iOS Safari has no BarcodeDetector). OFF product
-   lookup primary, USDA GTIN search fallback. Manual entry always. */
-let bcStream = null, bcStop = null, bcItem = null;
+/* Barcode reader (v79 rewrite). Per-meal scan buttons target that meal.
+   Live decode: BarcodeDetector (Chrome/Android) on a center-cropped
+   canvas, one detection at a time (v78 fired overlapping detect() calls
+   on a low-res default stream — frames piled up and nothing read).
+   ZXing decodeFromCanvas fallback (iOS Safari) with TRY_HARDER hints.
+   Snap button decodes a full-res still with BOTH engines; photo upload
+   decodes the same way. Lookup tries UPC/EAN zero-variants in OFF,
+   then USDA GTIN. Manual entry always available. */
+/* barcode:start — pure helpers (unit-tested) */
+function barcodeCandidates(code) {
+  const d = String(code || "").replace(/\D/g, "");
+  if (![8, 12, 13, 14].includes(d.length)) return [];
+  const out = [d];
+  const add = v => { if (v && !out.includes(v)) out.push(v); };
+  if (d.length === 12) { add("0" + d); add("00" + d); }
+  if (d.length === 13 && d[0] === "0") { add(d.slice(1)); add("0" + d); }
+  if (d.length === 14) { add(d.replace(/^0+/, "")); add(d.slice(1)); add(d.slice(2)); }
+  if (d.length === 8) { add("00000" + d); add("000000" + d); }
+  return out.filter(v => [8, 12, 13, 14].includes(v.length));
+}
+function barcodeCheckDigitOk(code) {
+  const d = String(code || "").replace(/\D/g, "");
+  if (![8, 12, 13, 14].includes(d.length)) return false;
+  let sum = 0;
+  for (let i = d.length - 2, w = 3; i >= 0; i--, w = w === 3 ? 1 : 3)
+    sum += (+d[i]) * w;
+  return (10 - (sum % 10)) % 10 === +d[d.length - 1];
+}
+/* barcode:end */
+let bcStream = null, bcStop = null, bcItem = null, bcMealTarget = "Snacks",
+    bcBusy = false, bcDetector = null, bcReader = null, bcTorchOn = false;
 async function barcodeLookup(code) {
-  code = String(code || "").replace(/\D/g, "");
-  if (code.length < 6) throw new Error("That doesn't look like a barcode number.");
-  try {
-    const d = await fetchJsonTimeout(
-      "https://world.openfoodfacts.org/api/v2/product/" + code +
-      "?fields=" + encodeURIComponent(
-        "code,product_name,brands,serving_size,serving_quantity,nutriments"), 6000);
-    if (d.status === 1 && d.product) {
-      const item = normalizeOff(d.product);
-      if (item) return item;
-    }
-  } catch (e) { /* fall through to USDA */ }
-  const items = await usdaSearch(code);
-  const hit = items.find(it => it.gtin &&
-    it.gtin.replace(/\D/g, "").endsWith(code.replace(/^0+/, ""))) || items[0];
-  if (hit) return hit;
-  throw new Error("No product found for barcode " + code +
-    " in Open Food Facts or USDA.");
+  const digits = String(code || "").replace(/\D/g, "");
+  const cands = barcodeCandidates(digits);
+  if (!cands.length) throw new Error("Barcode numbers are 12 digits (UPC) or " +
+    "13 digits (EAN) — that was " + digits.length + " digit" +
+    (digits.length === 1 ? "" : "s") + ". Check the number under the bars.");
+  for (const c of cands) {
+    try {
+      const d = await fetchJsonTimeout(
+        "https://world.openfoodfacts.org/api/v2/product/" + c +
+        "?fields=" + encodeURIComponent(
+          "code,product_name,brands,serving_size,serving_quantity,nutriments"), 6000);
+      if (d.status === 1 && d.product) {
+        const item = normalizeOff(d.product);
+        if (item) return item;
+      }
+    } catch (e) { /* try next variant / USDA */ }
+  }
+  for (const c of cands) {
+    const items = await usdaSearch(c).catch(() => []);
+    const core = c.replace(/^0+/, "");
+    const hit = items.find(it => it.gtin &&
+      it.gtin.replace(/\D/g, "").replace(/^0+/, "") === core);
+    if (hit) return hit;
+  }
+  throw new Error("Read barcode " + digits + " fine, but no product found " +
+    "for it in Open Food Facts or USDA. Type the food name instead, or " +
+    "tell TARS and he'll add it.");
 }
 function showBarcodeResult(item) {
   bcItem = item;
@@ -2326,7 +2379,8 @@ function showBarcodeResult(item) {
     `${item.source === "USDA" ? "USDA" : "Open Food Facts"}</span>` +
     `<div class="mut">${esc(item.servingText)} · ${masterCal(item)} cal</div></div></div>` +
     `<div class="bcRow3"><select id="bcMeal" aria-label="Meal">` +
-    Object.keys(SECTIONS).map(m => `<option>${m}</option>`).join("") +
+    Object.keys(SECTIONS).map(m =>
+      `<option${m === bcMealTarget ? " selected" : ""}>${m}</option>`).join("") +
     `</select><button id="bcImportOnly" style="background:var(--blue)">Import only</button>` +
     `<button id="bcImportAdd">Import + add</button></div>` +
     `<p class="mut" id="bcDone"></p>`;
@@ -2347,80 +2401,221 @@ function showBarcodeResult(item) {
   };
 }
 async function handleBarcode(code) {
-  $("bcStatus").textContent = "Looking up " + code + "…";
+  const digits = String(code || "").replace(/\D/g, "");
+  stopCamera();
+  $("bcManual").value = digits;
+  $("bcStatus").textContent = "Decoding done — looking up " + digits + "…";
+  if (navigator.vibrate) navigator.vibrate(60);
   try {
-    const item = await barcodeLookup(code);
+    const item = await barcodeLookup(digits);
     $("bcStatus").textContent = "Found it:";
     showBarcodeResult(item);
   } catch (e) { $("bcStatus").textContent = e.message; }
 }
-function stopBarcode() {
+function stopCamera() {
   if (bcStop) { try { bcStop(); } catch (e) {} bcStop = null; }
   if (bcStream) { bcStream.getTracks().forEach(t => t.stop()); bcStream = null; }
   const v = $("bcVideo"); if (v) v.srcObject = null;
+  bcTorchOn = false;
+  const tb = $("bcTorch"); if (tb) tb.hidden = true;
+}
+function stopBarcode() {
+  stopCamera();
   const card = $("barcodeCard"); if (card) card.hidden = true;
 }
-async function startBarcode() {
-  const card = $("barcodeCard"), video = $("bcVideo"), status = $("bcStatus");
-  card.hidden = false;
-  $("bcResult").innerHTML = "";
-  card.scrollIntoView({behavior: "smooth", block: "start"});
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    status.textContent = "Camera not available here — type the barcode number below.";
-    return;
+async function loadZXing() {
+  if (!window.ZXingBrowser) await new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = "https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js";
+    sc.onload = res; sc.onerror = () => rej(new Error("ZXing failed to load"));
+    document.head.appendChild(sc);
+  });
+  if (!bcReader) {
+    let hints;
+    try {
+      hints = new Map();
+      hints.set(ZXingBrowser.DecodeHintType.TRY_HARDER, true);
+      hints.set(ZXingBrowser.DecodeHintType.POSSIBLE_FORMATS,
+        [ZXingBrowser.BarcodeFormat.UPC_A, ZXingBrowser.BarcodeFormat.UPC_E,
+         ZXingBrowser.BarcodeFormat.EAN_13, ZXingBrowser.BarcodeFormat.EAN_8,
+         ZXingBrowser.BarcodeFormat.CODE_128]);
+    } catch (e) { hints = undefined; }
+    bcReader = new ZXingBrowser.BrowserMultiFormatReader(hints);
+  }
+  return bcReader;
+}
+async function getDetector() {
+  if (bcDetector !== null) return bcDetector || null;
+  if (!("BarcodeDetector" in window)) { bcDetector = false; return null; }
+  try {
+    const want = ["upc_a", "upc_e", "ean_13", "ean_8", "code_128"];
+    let formats = want;
+    if (BarcodeDetector.getSupportedFormats) {
+      const sup = await BarcodeDetector.getSupportedFormats();
+      formats = want.filter(f => sup.includes(f));
+      if (!formats.length) formats = sup;
+    }
+    bcDetector = new BarcodeDetector({formats});
+  } catch (e) { bcDetector = false; }
+  return bcDetector || null;
+}
+/* Decode one canvas with native detector and/or ZXing. Returns digits|null. */
+async function decodeCanvas(canvas, both) {
+  const det = await getDetector();
+  if (det) {
+    try {
+      const codes = await det.detect(canvas);
+      const hit = codes.map(c => String(c.rawValue || "").replace(/\D/g, ""))
+        .find(v => barcodeCandidates(v).length);
+      if (hit) return hit;
+    } catch (e) { /* try ZXing */ }
+    if (!both) return null;
   }
   try {
-    bcStream = await navigator.mediaDevices.getUserMedia(
-      {video: {facingMode: "environment"}, audio: false});
+    const reader = await loadZXing();
+    const r = reader.decodeFromCanvas(canvas);
+    const v = String(r.getText() || "").replace(/\D/g, "");
+    if (barcodeCandidates(v).length) return v;
+  } catch (e) { /* NotFoundException is normal */ }
+  return null;
+}
+function drawToCanvas(source, sw, sh, crop) {
+  const canvas = $("bcCanvas"), ctx = canvas.getContext("2d");
+  let sx = 0, sy = 0, w = sw, h = sh;
+  if (crop) { sx = sw * 0.04; sy = sh * 0.18; w = sw * 0.92; h = sh * 0.64; }
+  const scale = Math.min(1, 1600 / w);
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  ctx.drawImage(source, sx, sy, w, h, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+async function decodeStill(source, sw, sh) {
+  // Full frame, then center crop, both engines each time.
+  for (const crop of [false, true]) {
+    const hit = await decodeCanvas(drawToCanvas(source, sw, sh, crop), true);
+    if (hit) return hit;
+  }
+  return null;
+}
+async function snapBarcode() {
+  const video = $("bcVideo"), status = $("bcStatus");
+  if (!bcStream || !video.videoWidth) {
+    status.textContent = "Camera isn't running — use Upload photo or type the number.";
+    return;
+  }
+  status.textContent = "Snapped — decoding the photo…";
+  const canvas = drawToCanvas(video, video.videoWidth, video.videoHeight, false);
+  const img = $("bcSnapImg");
+  img.src = canvas.toDataURL("image/jpeg", 0.85);
+  img.hidden = false;
+  const hit = await decodeStill(video, video.videoWidth, video.videoHeight);
+  if (hit) { img.hidden = true; handleBarcode(hit); }
+  else status.textContent = "Couldn't read that snap. Fill the frame with " +
+    "the barcode, hold steady, good light — then Snap again. Or type the number.";
+}
+async function decodePhotoFile(file) {
+  const status = $("bcStatus");
+  status.textContent = "Decoding photo…";
+  try {
+    let bmp;
+    if (window.createImageBitmap) bmp = await createImageBitmap(file);
+    else bmp = await new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im); im.onerror = rej;
+      im.src = URL.createObjectURL(file);
+    });
+    const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    const hit = await decodeStill(bmp, w, h);
+    if (hit) handleBarcode(hit);
+    else status.textContent = "Couldn't read a barcode in that photo. " +
+      "Get closer so the bars fill the frame, or type the number.";
   } catch (e) {
-    status.textContent = "Camera permission denied — type the barcode number below instead.";
+    status.textContent = "Couldn't open that photo (" + e.message +
+      ") — type the barcode number instead.";
+  }
+}
+async function startBarcode(meal) {
+  bcMealTarget = meal || bcMealTarget || "Snacks";
+  stopCamera();
+  const card = $("barcodeCard"), video = $("bcVideo"), status = $("bcStatus");
+  card.hidden = false;
+  $("bcTitle").textContent = "Scan barcode — " + bcMealTarget;
+  $("bcResult").innerHTML = "";
+  $("bcSnapImg").hidden = true;
+  card.scrollIntoView({behavior: "smooth", block: "start"});
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    status.textContent = "Camera not available here — Upload photo or type the number.";
+    return;
+  }
+  status.textContent = "Starting camera…";
+  const tries = [
+    {video: {facingMode: {ideal: "environment"},
+             width: {ideal: 1920}, height: {ideal: 1080},
+             frameRate: {ideal: 30}}, audio: false},
+    {video: {facingMode: "environment"}, audio: false},
+    {video: true, audio: false}];
+  let lastErr = null;
+  for (const c of tries) {
+    try { bcStream = await navigator.mediaDevices.getUserMedia(c); break; }
+    catch (e) { lastErr = e; }
+  }
+  if (!bcStream) {
+    status.textContent = "Camera permission denied — Upload photo or type the number instead.";
     return;
   }
   video.srcObject = bcStream;
   await video.play().catch(() => {});
-  status.textContent = "Point the camera at a barcode…";
-  let handled = false;
-  const onCode = code => { if (handled) return; handled = true;
-    if (bcStop) { try { bcStop(); } catch (e) {} bcStop = null; }
-    handleBarcode(code); };
-  if ("BarcodeDetector" in window) {
-    try {
-      const det = new BarcodeDetector({formats:
-        ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"]});
-      const iv = setInterval(async () => {
-        if (!bcStream) { clearInterval(iv); return; }
-        try {
-          const codes = await det.detect(video);
-          if (codes.length) { clearInterval(iv); onCode(codes[0].rawValue); }
-        } catch (e) { /* frame not ready */ }
-      }, 350);
-      bcStop = () => clearInterval(iv);
-      return;
-    } catch (e) { /* fall through to ZXing */ }
-  }
-  // ZXing fallback (iOS Safari): load from CDN on first use only.
+  const track = bcStream.getVideoTracks()[0];
   try {
-    if (!window.ZXingBrowser) await new Promise((res, rej) => {
-      const sc = document.createElement("script");
-      sc.src = "https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js";
-      sc.onload = res; sc.onerror = rej;
-      document.head.appendChild(sc);
-    });
-    const reader = new ZXingBrowser.BrowserMultiFormatReader();
-    const controls = await reader.decodeFromVideoElement(video, (result) => {
-      if (result) onCode(result.getText());
-    });
-    bcStop = () => controls.stop();
-  } catch (e) {
-    status.textContent = "Scanner couldn't start (" + e.message +
-      ") — type the barcode number below.";
-  }
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    const adv = [];
+    if (caps.focusMode && caps.focusMode.includes("continuous"))
+      adv.push({focusMode: "continuous"});
+    if (caps.exposureMode && caps.exposureMode.includes("continuous"))
+      adv.push({exposureMode: "continuous"});
+    if (adv.length) await track.applyConstraints({advanced: adv});
+    if (caps.torch) $("bcTorch").hidden = false;
+  } catch (e) { /* best effort */ }
+  status.textContent = "Aim the barcode inside the frame — it reads " +
+    "automatically, or tap 📸 Snap photo.";
+  let alive = true, last = 0, frame = 0;
+  bcStop = () => { alive = false; };
+  const loop = async ts => {
+    if (!alive || !bcStream) return;
+    if (!bcBusy && ts - last > 140 && video.videoWidth) {
+      last = ts; bcBusy = true; frame++;
+      try {
+        // Alternate full frame / center crop; native engine live,
+        // ZXing only when there's no native detector.
+        const canvas = drawToCanvas(video, video.videoWidth,
+          video.videoHeight, frame % 2 === 0);
+        const hit = await decodeCanvas(canvas, false);
+        if (hit && alive) { alive = false; bcBusy = false; handleBarcode(hit); return; }
+      } catch (e) { /* keep scanning */ }
+      bcBusy = false;
+    }
+    if (alive) requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 }
 function initBarcode() {
-  const btn = $("scanBtn");
-  if (btn) btn.onclick = () => startBarcode();
   const close = $("bcClose");
   if (close) close.onclick = stopBarcode;
+  const snap = $("bcSnap");
+  if (snap) snap.onclick = () => snapBarcode();
+  const torch = $("bcTorch");
+  if (torch) torch.onclick = async () => {
+    const track = bcStream && bcStream.getVideoTracks()[0];
+    if (!track) return;
+    bcTorchOn = !bcTorchOn;
+    try { await track.applyConstraints({advanced: [{torch: bcTorchOn}]}); }
+    catch (e) { bcTorchOn = !bcTorchOn; }
+  };
+  const file = $("bcFile");
+  if (file) file.onchange = () => {
+    if (file.files && file.files[0]) decodePhotoFile(file.files[0]);
+    file.value = "";
+  };
   const look = $("bcLookup");
   if (look) look.onclick = () => handleBarcode($("bcManual").value);
   const man = $("bcManual");
