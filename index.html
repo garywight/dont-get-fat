@@ -193,7 +193,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v63 units</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v64 library-units</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -730,7 +730,7 @@ const addDrafts = {};
    converts back to Library servings for Diary/Log. */
 const VOL_ML = {cup:236.588, tbsp:14.787, tsp:4.929, floz:29.574, ml:1, liter:1000};
 const WT_G = {g:1, oz:28.3495, lb:453.592, kg:1000};
-const UNIT_LABEL = {serving:"serving", cup:"cup", tbsp:"tbsp", tsp:"tsp",
+const UNIT_LABEL = {serving:"serving", piece:"piece", cup:"cup", tbsp:"tbsp", tsp:"tsp",
   floz:"fl oz", ml:"ml", liter:"liter", g:"g", oz:"oz", lb:"lb", kg:"kg"};
 const findLib = food => library.find(r =>
   r[0].trim().toLowerCase() === String(food||"").trim().toLowerCase());
@@ -783,7 +783,32 @@ function densityGPerCup(name) {
   for (const [re, d] of table) if (re.test(n)) return d;
   return 240;
 }
+
+/* Library unit info (columns P:T): grams/serving, allowed units,
+   grams/cup, pieces/serving. Selector offers ONLY allowed units —
+   mashed potatoes get cup/tbsp/g/oz, never pieces; cookies get
+   piece/g/oz, never cup. Blank Q falls back to v63 serving parsing. */
+const libUnits = lib => lib && lib[16]
+  ? String(lib[16]).split(",").map(u => u.trim().toLowerCase().replace("fl oz","floz")).filter(Boolean)
+  : null;
+function defaultUnit(lib) {
+  const allowed = libUnits(lib), p = lib && parseServing(lib[1]);
+  if (allowed) return p && allowed.includes(p.unit)
+    ? {unit:p.unit, qty:p.qty} : {unit:"serving", qty:1};
+  return p ? {unit:p.unit, qty:p.qty} : {unit:"serving", qty:1};
+}
+/* grams in one entered unit, from Library P/R/S; null if not convertible */
+function gramsPerUnit(lib, unit) {
+  const P = num(lib[15]), R = num(lib[17]), S = num(lib[18]);
+  if (unit === "serving") return P || null;
+  if (unit === "piece") return P && S ? P / S : null;
+  if (unit in WT_G) return WT_G[unit];
+  if (unit in VOL_ML) return R ? VOL_ML[unit] / VOL_ML.cup * R : null;
+  return null;
+}
 function unitOptions(lib) {
+  const allowed = libUnits(lib);
+  if (allowed) return allowed.map(u => ({v:u, label:UNIT_LABEL[u] || u}));
   const p = lib && parseServing(lib[1]);
   if (!p) return [{v:"serving", label:"serving"}];
   const same = unitDim(p.unit) === "vol"
@@ -795,6 +820,11 @@ function unitOptions(lib) {
 }
 /* Entered qty+unit -> Library servings. */
 function toServings(lib, qty, unit) {
+  if (libUnits(lib) && num(lib[15]) > 0) {
+    if (unit === "serving" || !(qty > 0)) return qty;
+    const g = gramsPerUnit(lib, unit);
+    return g ? qty * g / num(lib[15]) : qty;
+  }
   const p = lib && parseServing(lib[1]);
   if (!p || unit === "serving" || !(qty > 0)) return qty;
   const dens = densityGPerCup(lib[0]);
@@ -809,6 +839,11 @@ function toServings(lib, qty, unit) {
 /* Servings -> amount in a unit (prefill when the unit selector changes,
    so the portion stays the same and only its label changes). */
 function fromServings(lib, servings, unit) {
+  if (libUnits(lib) && num(lib[15]) > 0) {
+    if (unit === "serving") return servings;
+    const g = gramsPerUnit(lib, unit);
+    return g ? servings * num(lib[15]) / g : servings;
+  }
   const p = lib && parseServing(lib[1]);
   if (!p || unit === "serving") return servings;
   const dens = densityGPerCup(lib[0]);
@@ -845,10 +880,10 @@ function refreshMealAdd(meal, resetPortion) {
     unitEl.dataset.food = key;
     unitEl.innerHTML = unitOptions(lib).map(o =>
       `<option value="${o.v}">${esc(o.label)}</option>`).join("");
-    const p = lib && parseServing(lib[1]);
-    unitEl.value = p ? p.unit : "serving";
+    const du = defaultUnit(lib);
+    unitEl.value = du.unit;
     unitEl.dataset.unit = unitEl.value;
-    if (resetPortion) qtyEl.value = p ? fmtAmt(p.qty) : "1";
+    if (resetPortion) qtyEl.value = fmtAmt(du.qty);
   }
   if (hintEl) hintEl.textContent = mealAddHintText(meal);
   const d = addDrafts[meal] || (addDrafts[meal] = {});
@@ -869,9 +904,9 @@ function renderDiary(diary) {
            data-oldqty="${esc(r[1]??1)}" aria-label="Quantity for ${esc(r[0])}"><button class="save" data-row="${row}" aria-label="Save quantity for ${esc(r[0])}">✓</button><b class="mealCal">${esc(r[3]||0)}</b><button class="del" data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}" aria-label="Delete ${esc(r[0])}">✕</button></div>`).join("")
         : `<div class="mut">Nothing yet</div>`) +
       (() => { const d = addDrafts[meal] || {}, dLib = findLib(d.food || ""),
-          dP = dLib && parseServing(dLib[1]),
-          dUnit = d.unit || (dP ? dP.unit : "serving"),
-          dQty = d.qty ?? (dP ? fmtAmt(dP.qty) : "1");
+          dDu = defaultUnit(dLib),
+          dUnit = d.unit || dDu.unit,
+          dQty = d.qty ?? fmtAmt(dDu.qty);
         return `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
           unitOptions(dLib).map(o => `<option value="${o.v}"${o.v===dUnit?" selected":""}>${esc(o.label)}</option>`).join("") +
           `</select><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button><div class="mealAddHint" data-meal="${meal}"></div></div>`; })() +
@@ -1607,7 +1642,7 @@ function renderSettings(rows) {
 async function load() {
   const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart, log] =
     await batchGet([
-      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:J500",
+      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T500",
       "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
       "'Exercise Log'!A2:L80", "Sleep!A2:T15", "Settings!A2:C20",
       "'Heart Rate'!A2:G62", "'Food Log'!D2:Q80"]);
@@ -1659,9 +1694,9 @@ async function addFood(meal) {
     // rides along in the Log note whenever it is not plain servings.
     const qty = lib ? Math.round(toServings(lib, enteredQty, enteredUnit) * 10000) / 10000
                     : enteredQty;
-    const p = lib && parseServing(lib[1]);
-    const note = lib && !(enteredUnit === (p ? p.unit : "serving") &&
-        Math.abs(enteredQty - (p ? p.qty : 1)) < 1e-9)
+    const du = defaultUnit(lib);
+    const note = lib && !(enteredUnit === du.unit &&
+        Math.abs(enteredQty - du.qty) < 1e-9)
       ? `Entered ${fmtAmt(enteredQty)} ${UNIT_LABEL[enteredUnit] || enteredUnit} (≈${fmtAmt(qty)} serving${qty === 1 ? "" : "s"})`
       : "";
     // Optimistic repaint: item + meal/day totals appear immediately.
