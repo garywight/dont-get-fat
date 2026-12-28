@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v85 ios-snap</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v86 short-barcode</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -2355,6 +2355,16 @@ function initMasterLibrary() {
    decodes the same way. Lookup tries UPC/EAN zero-variants in OFF,
    then USDA GTIN. Manual entry always available. */
 /* barcode:start — pure helpers (unit-tested) */
+function upcEtoA(d) { // short 8-digit can barcode -> 12-digit UPC-A
+  if (d.length !== 8) return null;
+  const ns = d[0], x = d.slice(1, 7), chk = d[7], last = x[5];
+  let body;
+  if ("012".includes(last)) body = ns + x.slice(0,2) + last + "0000" + x.slice(2,5);
+  else if (last === "3") body = ns + x.slice(0,3) + "00000" + x.slice(3,5);
+  else if (last === "4") body = ns + x.slice(0,4) + "00000" + x[4];
+  else body = ns + x.slice(0,5) + "0000" + last;
+  return body + chk;
+}
 function barcodeCandidates(code) {
   const d = String(code || "").replace(/\D/g, "");
   if (![8, 12, 13, 14].includes(d.length)) return [];
@@ -2363,7 +2373,8 @@ function barcodeCandidates(code) {
   if (d.length === 12) { add("0" + d); add("00" + d); }
   if (d.length === 13 && d[0] === "0") { add(d.slice(1)); add("0" + d); }
   if (d.length === 14) { add(d.replace(/^0+/, "")); add(d.slice(1)); add(d.slice(2)); }
-  if (d.length === 8) { add("00000" + d); add("000000" + d); }
+  if (d.length === 8) { const a = upcEtoA(d); if (a) { add(a); add("0" + a); }
+    add("00000" + d); add("000000" + d); }
   return out.filter(v => [8, 12, 13, 14].includes(v.length));
 }
 function barcodeCheckDigitOk(code) {
@@ -2393,9 +2404,20 @@ let bcStream = null, bcStop = null, bcItem = null, bcMealTarget = "Snacks",
     bcZxingPromise = null, bcZxingErr = "";
 const bcIsIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function bcMap() { try { return JSON.parse(localStorage.getItem("dgf_bc_map") || "{}"); } catch (e) { return {}; } }
+function bcRemember(code, name) { const m = bcMap(); m[code] = name;
+  try { localStorage.setItem("dgf_bc_map", JSON.stringify(m)); } catch (e) {} }
+function libraryItem(lib) {
+  const grams = num(lib[15]) || 100;
+  return {name: lib[0], source: "Library", servingText: lib[1] || "1 serving",
+    grams, per100: {cal: num(lib[2]) * 100 / grams}};
+}
 async function barcodeLookup(code) {
   const digits = String(code || "").replace(/\D/g, "");
   const cands = barcodeCandidates(digits);
+  const mapped = bcMap()[digits] ||
+    cands.map(c => bcMap()[c]).find(Boolean);
+  if (mapped && findLib(mapped)) return libraryItem(findLib(mapped));
   if (!cands.length) throw new Error("Barcode numbers are 12 digits (UPC) or " +
     "13 digits (EAN) — that was " + digits.length + " digit" +
     (digits.length === 1 ? "" : "s") + ". Check the number under the bars.");
@@ -2418,9 +2440,11 @@ async function barcodeLookup(code) {
       it.gtin.replace(/\D/g, "").replace(/^0+/, "") === core);
     if (hit) return hit;
   }
-  throw new Error("Read barcode " + digits + " fine, but no product found " +
-    "for it in Open Food Facts or USDA. Type the food name instead, or " +
-    "tell TARS and he'll add it.");
+  const nf = new Error("Read barcode " + digits + " fine, but it's not in " +
+    "Open Food Facts or USDA. Pick it from Your Food Library below and " +
+    "I'll remember this barcode.");
+  nf.notFound = digits;
+  throw nf;
 }
 function setBcResultState(on) {
   // Once a barcode reads, Snap/Upload (and camera/zoom) leave the
@@ -2445,7 +2469,7 @@ function showBarcodeResult(item) {
   $("bcResult").innerHTML =
     `<div class="masterRow"><div class="grow"><b>${esc(item.name)}</b>` +
     `<span class="srcTag${item.source === "OFF" ? " off" : ""}">` +
-    `${item.source === "USDA" ? "USDA" : "Open Food Facts"}</span>` +
+    `${item.source === "USDA" ? "USDA" : item.source === "Library" ? "Your Library" : "Open Food Facts"}</span>` +
     `<div class="mut">${esc(item.servingText)} · ${masterCal(item)} cal</div></div></div>` +
     `<div class="bcPortion"><input id="bcQty" type="number" autocomplete="off" ` +
     `inputmode="decimal" step="any" min="0" value="${fmtAmt(du.qty)}" ` +
@@ -2527,6 +2551,21 @@ async function handleBarcode(code) {
   } catch (e) {
     setBcResultState(false);
     $("bcStatus").textContent = e.message;
+    if (e.notFound) {
+      const names = library.map(r => r[0]).filter(Boolean).sort();
+      $("bcResult").innerHTML =
+        `<div class="bcRow3"><select id="bcPickLib" aria-label="Your food">` +
+        names.map(n => `<option>${esc(n)}</option>`).join("") +
+        `</select><button id="bcPickBtn">Use this food</button></div>` +
+        `<p class="mut">Remembered for barcode ${esc(e.notFound)} next time.</p>`;
+      $("bcPickBtn").onclick = () => {
+        const name = $("bcPickLib").value, lib = findLib(name);
+        if (!lib) return;
+        bcRemember(e.notFound, name);
+        $("bcStatus").textContent = "Found it:";
+        showBarcodeResult(libraryItem(lib));
+      };
+    }
   }
 }
 function stopCamera() {
