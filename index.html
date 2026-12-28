@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v76 exercise-minutes</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v77 streak</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1120,15 +1120,24 @@ async function deleteFood(btn) {
   try { await structural(reqs); await reloadDiary(); }
   catch(e) { stateStale = true; reloadDiary().catch(() => {}); throw e; }
 }
+function loggingStreak(entries, todayT) {
+  // Consecutive logged days (cal>0) ending today — or yesterday if today
+  // isn't logged yet, so the streak doesn't zero out every morning.
+  const logged = new Set(entries.filter(e => e.logged).map(e => e.t));
+  let t = logged.has(todayT) ? todayT : todayT - 864e5, days = 0;
+  while (logged.has(t)) { days++; t -= 864e5; }
+  const earliest = entries.length ? Math.min(...entries.map(e => e.t)) : todayT;
+  return {days, capped: days > 0 && t < earliest};
+}
 function renderKpis(kpi, sleep=[], helper=[], heart=[]) {
   const [labels=[], values=[], subs=[]] = kpi;
   // One distinct hue per tile (in Gary's tile order below): blue, magenta,
   // burnt orange, crimson, green, purple, brown, navy, teal — only one green.
   const colors = ["#1668c4","#a21c7a","#c75b12","#c0392b","#0d8a43","#7b3fa0","#8a5a2b","#0d2a4a","#0e7c86"];
-  const shortL = ["Avg calories","Avg protein","Avg caffeine","Days logged",
+  const shortL = ["Avg calories","Avg protein","Avg caffeine","Day Streak",
     "Latest weight","Avg weight 10d","Exercise avg"];
   const shortD = ["7d · Target 1,950","g/day · 7 logged","mg/day · 7 logged",
-    "of Last 10 Days","Goal 175 lb","Last 10 Days","min/day · Target 50"];
+    "Logging to DGF!","Goal 175 lb","Last 10 Days","min/day · prior 10d"];
   const tiles = [];
   labels.forEach((l,i) => { if (l) tiles.push([values[i]??"—",
     shortL[tiles.length] || l, shortD[tiles.length] || subs[i] || "\u00a0"]); });
@@ -1153,10 +1162,21 @@ function renderKpis(kpi, sleep=[], helper=[], heart=[]) {
   // Exercise tile: sheet value is 7-day total minutes; show average per day.
   const ex = tiles.find(t => t[1] === "Exercise avg");
   if (ex) ex[0] = /\d/.test(String(ex[0])) ? Math.round(num(ex[0]) / 7) : "—";
-  // Gary's tile order (Days logged bottom-right).
+  // Exercise avg + logging streak from Daily Summary tail when loaded.
+  const entries = dailyEntries();
+  if (entries.length) {
+    const todayT = wtParseDate(todayDenver());
+    const last10 = entries.filter(e => e.t > todayT - 10 * 864e5 && e.t <= todayT);
+    if (ex && last10.length)
+      ex[0] = Math.round(last10.reduce((a,e) => a + e.vals.exMin, 0) / 10);
+    const st = tiles.find(t => t[1] === "Day Streak");
+    if (st) { const s = loggingStreak(entries, todayT);
+      st[0] = s.capped ? s.days + "+" : s.days; }
+  }
+  // Gary's tile order (Day Streak bottom-right).
   const order = ["Latest weight","Avg weight 10d","Avg calories",
     "Avg resting HR","Exercise avg","Avg protein",
-    "Avg caffeine","Avg sleep","Days logged"];
+    "Avg caffeine","Avg sleep","Day Streak"];
   tiles.sort((a,b) => order.indexOf(a[1]) - order.indexOf(b[1]));
   $("kpis").innerHTML = tiles.map(([v,l,d],i) =>
     `<div class="kpiTile"><b style="color:${colors[i % colors.length]}">${esc(v)}</b>
@@ -2085,7 +2105,8 @@ async function load() {
     if ($("tab-heart").classList.contains("active")) safeDraw("heart", drawHeart);
   };
   const jobs = [
-    fetchDailyTail().then(rows => { dailyRows = rows; redrawActive(); }),
+    fetchDailyTail().then(rows => { dailyRows = rows; redrawActive();
+      safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows)); }),
     fetchChunked("'Exercise Log'", ["A","H"], 701).then(rows =>
       safeDraw("renderExercise", () => renderExercise(rows))),
     fetchChunked("Sleep", ["A","T"], 451, 450).then(rows => {
