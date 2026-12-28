@@ -52,6 +52,9 @@ button{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:12p
  font-size:16px;cursor:pointer;font-family:Archivo,sans-serif;font-weight:700;letter-spacing:.4px}
 button:active{transform:scale(.98)}
 input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%}
+/* Proxy key is NOT a password: masked with CSS, never type=password,
+   so Chrome/Google password manager never offers to save it. */
+.maskedKey{-webkit-text-security:disc}
 .form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}
 @media(max-width:560px){.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
 /* Diary: standardized fixed widths — nothing resizes with content/calorie digits */
@@ -193,7 +196,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v64 library-units</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v65 no-password-prompt</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -204,8 +207,8 @@ canvas.mini{height:180px}
 <p class="mut" id="status"></p>
 <details><summary class="mut" style="cursor:pointer">Use stay-signed-in proxy instead</summary>
 <div style="margin-top:8px">
-<input id="proxyUrl2" type="url" placeholder="Proxy URL (…/exec)" autocomplete="off" style="margin-bottom:8px">
-<input id="proxyKey2" type="password" placeholder="Proxy key" autocomplete="off" style="margin-bottom:8px">
+<input id="proxyUrl2" type="text" inputmode="url" name="dgf-proxy-endpoint" placeholder="Proxy URL (…/exec)" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="margin-bottom:8px">
+<input id="proxyKey2" type="text" class="maskedKey" name="dgf-proxy-token" placeholder="Proxy key" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="margin-bottom:8px">
 <button id="proxySave2">Save &amp; open app</button>
 <p class="mut" id="proxyStatus2"></p></div></details>
 </div>
@@ -308,8 +311,8 @@ canvas.mini{height:180px}
 <p class="mut">Numeric targets are editable — tap ✓ (or press Enter) to save to the sheet.</p><p class="qtyStatus" id="settingsStatus"></p></div>
 <div class="card"><h2>Stay-signed-in proxy</h2>
 <p class="mut">Paste the Apps Script proxy URL and key once on this device and the app stops asking for hourly Google sign-in. Stored only on this device. Clear it to go back to Google sign-in.</p>
-<input id="proxyUrl" type="url" placeholder="Proxy URL (https://script.google.com/macros/s/…/exec)" autocomplete="off" style="margin-bottom:8px">
-<input id="proxyKey" type="password" placeholder="Proxy key" autocomplete="off" style="margin-bottom:8px">
+<input id="proxyUrl" type="text" inputmode="url" name="dgf-proxy-endpoint" placeholder="Proxy URL (https://script.google.com/macros/s/…/exec)" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="margin-bottom:8px">
+<input id="proxyKey" type="text" class="maskedKey" name="dgf-proxy-token" placeholder="Proxy key" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="margin-bottom:8px">
 <button id="proxySave">Save &amp; test proxy</button>
 <button id="proxyClear" style="background:var(--blue);margin-left:8px">Clear</button>
 <p class="mut" id="proxyStatus"></p></div>
@@ -899,7 +902,7 @@ function renderDiary(diary) {
     const total = diary[b]?.[3] ?? 0;
     return `<div class="card mealCard"><h2 class="mealHead">${meal}<span class="pill">${esc(total)} cal</span></h2>` +
       (items.length ? items.map(({row,data:r}) =>
-        `<div class="mealRow"><span class="mealFood">${esc(r[0])}<div class="mut">${esc(r[2]||"")} • P ${esc(r[4]||0)}g • C ${esc(r[5]||0)}g • F ${esc(r[6]||0)}g</div></span><input class="qty" type="number" inputmode="decimal" step="any" min="0" value="${esc(r[1]??1)}"
+        `<div class="mealRow"><span class="mealFood">${esc(r[0])}<div class="mut">${esc(r[2]||"")} • P ${esc(r[4]||0)}g • C ${esc(r[5]||0)}g • F ${esc(r[6]||0)}g</div></span><input class="qty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" value="${esc(r[1]??1)}"
            data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}"
            data-oldqty="${esc(r[1]??1)}" aria-label="Quantity for ${esc(r[0])}"><button class="save" data-row="${row}" aria-label="Save quantity for ${esc(r[0])}">✓</button><b class="mealCal">${esc(r[3]||0)}</b><button class="del" data-row="${row}" data-meal="${meal}" data-food="${esc(r[0])}" aria-label="Delete ${esc(r[0])}">✕</button></div>`).join("")
         : `<div class="mut">Nothing yet</div>`) +
@@ -907,7 +910,7 @@ function renderDiary(diary) {
           dDu = defaultUnit(dLib),
           dUnit = d.unit || dDu.unit,
           dQty = d.qty ?? fmtAmt(dDu.qty);
-        return `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
+        return `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" autocomplete="off" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
           unitOptions(dLib).map(o => `<option value="${o.v}"${o.v===dUnit?" selected":""}>${esc(o.label)}</option>`).join("") +
           `</select><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button><div class="mealAddHint" data-meal="${meal}"></div></div>`; })() +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
@@ -1594,7 +1597,7 @@ function renderSettings(rows) {
     `<table><tr><th>Setting</th><th class="num">Value</th></tr>` +
     ordered.map(({r, sheetRow, parsed}) => `<tr><td>${esc(r[0])}${r[2]?`<div class="mut">${esc(r[2])}</div>`:""}</td>
       <td class="num">${parsed
-        ? `<span class="settingVal"><input class="settingNum" type="number" inputmode="decimal" step="any" min="0"
+        ? `<span class="settingVal"><input class="settingNum" type="number" autocomplete="off" inputmode="decimal" step="any" min="0"
              value="${parsed.value}" data-row="${sheetRow}" data-percent="${parsed.percent ? 1 : 0}"
              data-old="${parsed.value}" data-label="${esc(r[0])}" aria-label="${esc(r[0])}">${
              parsed.percent ? `<span class="suffix">%</span>` : ""}<button class="save settingSave"
@@ -1870,7 +1873,9 @@ async function setupProxyFromLink() {
   return true;
 }
 async function saveProxy(urlId, keyId, statusId) {
-  const url = $(urlId).value.trim(), key = $(keyId).value.trim();
+  const url = $(urlId).value.trim();
+  let key = $(keyId).value.trim();
+  if (!key && proxyConfig()) key = proxyConfig().key; // blank = keep saved key
   const say = m => { $(statusId).textContent = m; };
   if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url))
     return say("URL should look like https://script.google.com/macros/s/…/exec");
@@ -1881,12 +1886,14 @@ async function saveProxy(urlId, keyId, statusId) {
     localStorage.setItem("dgf_proxy_url", url);
     localStorage.setItem("dgf_proxy_key", key);
     say("✓ Proxy works — no more hourly sign-in on this device.");
+    $(keyId).value = ""; reflectProxy();
     enterApp();
   } catch(e) { say(String(e.message).slice(0,220)); }
 }
 function reflectProxy() {
   const pc = proxyConfig();
-  if (pc) { $("proxyUrl").value = pc.url; $("proxyKey").value = pc.key;
+  if (pc) { $("proxyUrl").value = pc.url; $("proxyKey").value = "";
+    $("proxyKey").placeholder = "Proxy key saved on this device (leave blank to keep)";
     $("proxyStatus").textContent = "✓ Proxy active on this device."; }
 }
 $("proxySave").onclick = () => saveProxy("proxyUrl","proxyKey","proxyStatus");
