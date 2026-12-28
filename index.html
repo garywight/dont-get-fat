@@ -153,7 +153,7 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
 #bcSnap{font-size:17px}
 .bcFile{display:inline-flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;
  font-family:Archivo,sans-serif;font-weight:700;border-radius:12px;padding:13px 14px;cursor:pointer;font-size:16px}
-@media(max-width:560px){.bcControls{grid-template-columns:1fr auto}.bcControls .bcFile{grid-column:1/-1}}
+@media(max-width:560px){.bcControls{grid-template-columns:1fr auto}.bcControls #bcUpload{grid-column:1/-1}}
 .bcRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 .bcRow3{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 .bcPortion{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px;margin-top:8px;align-items:center}
@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v84 scanner-portion</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v85 ios-snap</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -408,7 +408,7 @@ canvas.mini{height:180px}
 <div class="bcView"><video id="bcVideo" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video><canvas id="bcCanvas" hidden></canvas><div class="bcAim" aria-hidden="true"></div></div>
 <div class="bcPanel">
 <p id="bcStatus">Point the camera at a barcode…</p>
-<div class="bcControls" id="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcSwitch" type="button" hidden>🔄 Camera</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
+<div class="bcControls" id="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcSwitch" type="button" hidden>🔄 Camera</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><button id="bcUpload" type="button">Upload photo</button><input id="bcFile" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></div>
 <div class="bcZoom" id="bcZoomRow" hidden><span>Zoom</span><input id="bcZoom" type="range" aria-label="Camera zoom"></div>
 <p id="bcDiag"></p>
 <div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup" type="button">Look up</button></div>
@@ -2636,10 +2636,11 @@ function drawToCanvas(source, sw, sh, crop, maxW) {
 async function decodeStill(source, sw, sh, errs, onStep) {
   // Full frame at full res, center crop, then downscaled crop; both engines.
   const tries = bcIsIOS
-    ? [[true, 1600], [false, 1600], [true, 4000], [false, 4000]]
+    ? [[true, 1100], [false, 1100], [true, 1600], [false, 1600]]
     : [[false, 4000], [true, 4000], [true, 1600], [false, 1600]];
   for (let i = 0; i < tries.length; i++) {
     if (onStep) onStep(i + 1, tries.length);
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
     const hit = await decodeCanvas(
       drawToCanvas(source, sw, sh, tries[i][0], tries[i][1]), true, errs);
     if (hit) return hit;
@@ -2657,8 +2658,10 @@ async function snapBarcode() {
   try {
     const w = video.videoWidth, h = video.videoHeight;
     status.textContent = "Snapped " + w + "×" + h + " — decoding…";
+    const still = drawToCanvas(video, w, h, false, 4000);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const errs = [];
-    const hit = await decodeStill(video, w, h, errs, (i, n) => {
+    const hit = await decodeStill(still, still.width, still.height, errs, (i, n) => {
       status.textContent = "Snapped " + w + "×" + h +
         " — decoding pass " + i + "/" + n + "…"; });
     if (hit) { handleBarcode(hit); return; }
@@ -2674,7 +2677,8 @@ async function snapBarcode() {
 }
 async function decodePhotoFile(file) {
   const status = $("bcStatus");
-  status.textContent = "Decoding photo…";
+  status.textContent = "Decoding photo " + (file.name||"") + "…";
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
     let bmp;
     if (window.createImageBitmap) bmp = await createImageBitmap(file);
@@ -2924,11 +2928,26 @@ function initBarcode() {
     try { await track.applyConstraints({advanced: [{torch: bcTorchOn}]}); }
     catch (e) { bcTorchOn = !bcTorchOn; }
   };
-  const file = $("bcFile");
-  if (file) file.onchange = () => {
-    if (file.files && file.files[0]) decodePhotoFile(file.files[0]);
-    file.value = "";
+  const file = $("bcFile"), up = $("bcUpload");
+  if (up && file) up.onclick = () => {
+    $("bcStatus").textContent = "Opening photo picker…";
+    bcPaused = true;
+    try { file.click(); } catch (e) {
+      bcPaused = false;
+      $("bcStatus").textContent = "Photo picker failed: " + (e.name||"Error") +
+        " — " + (e.message||e) + ". Type the number instead.";
+    }
   };
+  if (file) {
+    file.onchange = () => {
+      bcPaused = false;
+      if (file.files && file.files[0]) decodePhotoFile(file.files[0]);
+      else $("bcStatus").textContent = "No photo chosen — aim at the barcode, Snap, or type the number.";
+      file.value = "";
+    };
+    file.oncancel = () => { bcPaused = false;
+      $("bcStatus").textContent = "Photo picker cancelled — aim at the barcode, Snap, or type the number."; };
+  }
   const look = $("bcLookup");
   if (look) look.onclick = () => handleBarcode($("bcManual").value);
   const man = $("bcManual");
