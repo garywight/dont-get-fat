@@ -102,6 +102,30 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
 .mealAdd button{width:40px;height:38px;padding:0;margin:0;font-size:18px;line-height:1}
 .mealAddHint{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.35}
 .mealAddHint:empty{display:none}
+.mealAddWrap{grid-column:1/-1;position:relative}
+.mealAddWrap .mealAddFood{width:100%}
+.foodDrop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#fff;
+ border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(13,42,74,.18);
+ max-height:320px;overflow-y:auto;text-align:left}
+.foodDrop .dropHead{font-family:Archivo,sans-serif;font-size:11px;font-weight:700;
+ text-transform:uppercase;letter-spacing:.6px;color:var(--mut);padding:8px 12px 2px}
+.foodDrop button{display:block;width:100%;background:#fff;color:var(--navy);text-align:left;
+ padding:9px 12px;font-family:Roboto,sans-serif;font-weight:400;font-size:15px;border-radius:0;
+ border-bottom:1px solid #eef3f8}
+.foodDrop button:active{background:#eef3f8}
+.foodDrop .sub{display:block;font-size:12.5px;color:var(--mut)}
+.srcTag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;
+ padding:1px 6px;margin-left:6px;vertical-align:1px;background:#e8eff7;color:var(--navy)}
+.srcTag.off{background:#e6f4ec;color:#0d6b38}
+.masterRow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.masterRow .grow{flex:1;min-width:0}
+.masterRow button{padding:9px 14px;font-size:14px;white-space:nowrap}
+.catGrid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.catGrid button{background:#e8eff7;color:var(--navy);padding:9px 13px;font-size:14px}
+#barcodeCard video{width:100%;border-radius:14px;background:#0d2a4a;aspect-ratio:4/3;object-fit:cover}
+.bcRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
+.bcRow3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}
+@media(max-width:560px){.bcRow3{grid-template-columns:1fr 1fr}.bcRow3 button{grid-column:1/-1}}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .libTable{table-layout:fixed}
 .libTable td,.libTable th{overflow-wrap:break-word;vertical-align:top}
@@ -210,7 +234,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v77 streak</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v78 master-library</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -251,7 +275,14 @@ canvas.mini{height:180px}
 </section>
 
 <section class="tab" id="tab-diary">
-<div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div></div>
+<div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div>
+<button id="scanBtn" style="margin-top:10px">▦ Scan barcode</button></div>
+<div class="card" id="barcodeCard" hidden><h2>Barcode reader</h2>
+<video id="bcVideo" playsinline muted></video>
+<p class="mut" id="bcStatus">Point the camera at a barcode…</p>
+<div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup">Look up</button></div>
+<div id="bcResult"></div>
+<button id="bcClose" style="background:var(--blue);margin-top:10px">Close scanner</button></div>
 <datalist id="libraryList"></datalist>
 <div id="meals"></div>
 <div class="card" id="calCard">
@@ -318,9 +349,16 @@ canvas.mini{height:180px}
 </section>
 
 <section class="tab" id="tab-library">
-<div class="card"><h2>Food Library</h2>
-<input id="libSearch" type="search" placeholder="Search foods…" autocomplete="off">
+<div class="card"><h2>Your Food Library</h2>
+<input id="libSearch" type="search" placeholder="Search your foods…" autocomplete="off">
 <div id="libraryList2" style="margin-top:8px"></div></div>
+<div class="card"><h2>Master Food Library</h2>
+<p class="mut">Search USDA FoodData Central + Open Food Facts. Importing copies a food into Your Food Library, where you can edit it.</p>
+<input id="masterSearch" type="search" placeholder="Search master foods…" autocomplete="off">
+<details style="margin-top:10px"><summary class="mut" style="cursor:pointer;font-weight:700">Browse categories</summary>
+<div class="catGrid" id="masterCats"></div></details>
+<p class="mut" id="masterStatus"></p>
+<div id="masterResults"></div></div>
 </section>
 
 <section class="tab" id="tab-settings">
@@ -340,10 +378,12 @@ canvas.mini{height:180px}
 const CONFIG = {
   clientId: "285607087423-56rblo9tv8dcvsnbfjcngo26kcfck02j.apps.googleusercontent.com",
   spreadsheetId: "14GaSd1P6breoqBmQrMbVnoE4i7F9I_hzVoUeiJDPCCQ",
+  usdaKey: "q8jb6J6KdCM6mPqLRKqfDbr9hqKbJwfFmjwD8T7C", // free USDA FoodData Central key (public data, 1000 req/hr)
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
 let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [], heartRows = [], exerciseRows = [];
 let diaryRows = [], todayRows = [], logRows = [], stateStale = false, settingsRows = [];
+let libraryNextRow = 2;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -881,7 +921,7 @@ function mealAddHintText(meal) {
   const unitEl = document.querySelector(`.mealAddUnit[data-meal="${meal}"]`);
   if (!foodEl || !foodEl.value.trim()) return "";
   const lib = findLib(foodEl.value);
-  if (!lib) return "Not in Library — quantity counts as servings; tell TARS to add it.";
+  if (!lib) return "Not in Your Library — pick a Master result above to import it, or quantity counts as servings.";
   const qty = num(qtyEl && qtyEl.value), unit = unitEl ? unitEl.value : "serving";
   const servings = toServings(lib, qty, unit);
   const cal = Math.round(num(lib[2]) * servings);
@@ -927,7 +967,7 @@ function renderDiary(diary) {
           dDu = defaultUnit(dLib),
           dUnit = d.unit || dDu.unit,
           dQty = d.qty ?? fmtAmt(dDu.qty);
-        return `<div class="mealAdd"><input class="mealAddFood" list="libraryList" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><input class="mealAddQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" autocomplete="off" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
+        return `<div class="mealAdd"><div class="mealAddWrap"><input class="mealAddFood" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><div class="foodDrop" data-meal="${meal}" hidden></div></div><input class="mealAddQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" autocomplete="off" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
           unitOptions(dLib).map(o => `<option value="${o.v}"${o.v===dUnit?" selected":""}>${esc(o.label)}</option>`).join("") +
           `</select><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button><div class="mealAddHint" data-meal="${meal}"></div></div>`; })() +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
@@ -979,7 +1019,9 @@ function renderDiary(diary) {
   document.querySelectorAll(".del").forEach(btn => btn.onclick = () =>
     deleteFood(btn).catch(e => alert(e.message)));
   document.querySelectorAll(".mealAddFood").forEach(inp => {
-    inp.oninput = () => refreshMealAdd(inp.dataset.meal, true);
+    inp.oninput = () => { refreshMealAdd(inp.dataset.meal, true); mealSearch(inp); };
+    inp.onfocus = () => mealSearch(inp);
+    inp.onblur = () => setTimeout(() => hideDrop(inp.dataset.meal), 250);
     inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
       addFood(inp.dataset.meal).catch(err => alert(err.message)); } };
   });
@@ -1980,6 +2022,412 @@ function drawHeart() {
        empty:"No exercise heart-rate data yet."});
   }
 }
+/* ---------- Master Food Library (USDA + Open Food Facts) ----------
+   Search-as-you-type, merged async: Your foods instant (local), USDA
+   next, Open Food Facts fills in when it lands (4s timeout, never
+   blocks). Queries cached in-memory. Picking a master food imports it
+   into Your Food Library (sheet row) — master data itself is never
+   stored wholesale. Barcode: OFF product lookup primary, USDA GTIN
+   fallback. */
+/* master:start — pure mapping helpers (unit-tested) */
+const r1 = v => Math.round((+v || 0) * 10) / 10;
+function titleCaseFood(name) {
+  const t = String(name || "").trim();
+  if (t !== t.toUpperCase() || t.length < 4) return t;
+  return t.toLowerCase().replace(/(^|[\s,\-(\/])([a-z])/g,
+    (m, a, b) => a + b.toUpperCase());
+}
+function normalizeUsda(f) {
+  const nut = {};
+  (f.foodNutrients || []).forEach(n => {
+    const name = (n.nutrientName || "").toLowerCase();
+    if (name === "energy" && (n.unitName || "").toUpperCase() === "KCAL") nut.cal = n.value;
+    else if (name === "protein") nut.protein = n.value;
+    else if (name.startsWith("carbohydrate")) nut.carbs = n.value;
+    else if (name.startsWith("total lipid")) nut.fat = n.value;
+    else if (name.startsWith("fiber")) nut.fiber = n.value;
+    else if (name.startsWith("sugars")) nut.sugar = n.value;
+    else if (name === "sodium, na") nut.sodium = n.value;
+    else if (name === "cholesterol") nut.chol = n.value;
+    else if (name === "caffeine") nut.caffeine = n.value;
+  });
+  if (!(nut.cal > 0)) return null;
+  let grams = 100, servingText = "100 g";
+  const ss = +f.servingSize, unit = String(f.servingSizeUnit || "").toLowerCase();
+  if (ss > 0 && (unit === "g" || unit === "ml")) {
+    grams = ss;
+    servingText = f.householdServingFullText
+      ? `${f.householdServingFullText} (${r1(ss)} ${unit})`
+      : `${r1(ss)} ${unit}`;
+  } else if (f.householdServingFullText) servingText = f.householdServingFullText;
+  const brand = (f.brandOwner || f.brandName || "").trim();
+  let name = titleCaseFood(f.description);
+  if (brand && !name.toLowerCase().includes(brand.toLowerCase().split(" ")[0]))
+    name = `${titleCaseFood(brand)} ${name}`;
+  return {source: "USDA", id: String(f.fdcId || ""), name, brand,
+    servingText, grams, per100: nut, category: f.foodCategory || "",
+    gtin: f.gtinUpc || ""};
+}
+function normalizeOff(p) {
+  const n = p.nutriments || {};
+  const cal = n["energy-kcal_100g"] ??
+    (n["energy_100g"] ? n["energy_100g"] / 4.184 : null);
+  if (!(cal > 0) || !p.product_name) return null;
+  const g100 = k => n[k + "_100g"] != null ? +n[k + "_100g"] : 0;
+  const nut = {cal, protein: g100("proteins"), carbs: g100("carbohydrates"),
+    fat: g100("fat"), fiber: g100("fiber"), sugar: g100("sugars"),
+    sodium: g100("sodium") * 1000, chol: g100("cholesterol") * 1000,
+    caffeine: g100("caffeine") * 1000};
+  const grams = +p.serving_quantity > 0 ? +p.serving_quantity : 100;
+  const servingText = p.serving_size || `${r1(grams)} g`;
+  const brand = String(p.brands || "").split(",")[0].trim();
+  let name = String(p.product_name).trim();
+  if (brand && !name.toLowerCase().includes(brand.toLowerCase()))
+    name = `${brand} ${name}`;
+  return {source: "OFF", id: String(p.code || ""), name, brand,
+    servingText, grams, per100: nut, category: "", gtin: String(p.code || "")};
+}
+const masterCal = item => Math.round(item.per100.cal * item.grams / 100);
+function mergeMaster(usda, off) {
+  const seen = new Set(), out = [];
+  [...(usda || []), ...(off || [])].forEach(it => {
+    if (!it) return;
+    const k = it.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (seen.has(k)) return;
+    seen.add(k); out.push(it);
+  });
+  return out;
+}
+/* Master item -> Food Library row A:T (cholesterol O, unit info P:T).
+   Sensible units only: liquids get volume, solids weight/piece. */
+function masterToLibraryRow(item, today) {
+  const f = item.grams / 100, n = item.per100;
+  const liquid = /\b(ml|fl\.?\s*oz|liter|litre)\b/i.test(item.servingText) ||
+    /\b(soda|cola|juice|milk|drink|beverage|water|shake|smoothie)\b/i.test(item.name);
+  const piece = /\b(piece|slice|bar|cookie|cracker|patty|link|strip|egg|bun|roll|muffin|donut|bagel)\b/i
+    .test(item.servingText + " " + item.name);
+  const allowed = liquid ? "serving,cup,tbsp,tsp,fl oz,ml,g,oz"
+    : piece ? "serving,piece,g,oz" : "serving,g,oz";
+  return [item.name, item.servingText,
+    r1(n.cal * f), r1((n.protein || 0) * f), r1((n.carbs || 0) * f),
+    r1((n.fat || 0) * f), r1((n.fiber || 0) * f), r1((n.sugar || 0) * f),
+    Math.round((n.sodium || 0) * f), r1((n.caffeine || 0) * f),
+    item.source === "USDA" ? "USDA" : "Open Food Facts",
+    today, 0,
+    `Imported from ${item.source === "USDA" ? "USDA FoodData Central" : "Open Food Facts"}` +
+      (item.id ? ` #${item.id}` : "") + (item.category ? ` · ${item.category}` : ""),
+    Math.round((n.chol || 0) * f),
+    r1(item.grams), allowed, liquid ? 240 : "", piece && !liquid ? 1 : "",
+    `Master import; serving ${item.servingText} = ${r1(item.grams)} g`];
+}
+/* master:end */
+
+const masterCache = new Map();
+async function fetchJsonTimeout(url, ms) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, {signal: ctl.signal});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+async function usdaSearch(q) {
+  const k = "usda:" + q.toLowerCase();
+  if (masterCache.has(k)) return masterCache.get(k);
+  const url = "https://api.nal.usda.gov/fdc/v1/foods/search?api_key=" +
+    encodeURIComponent(CONFIG.usdaKey) + "&query=" + encodeURIComponent(q) +
+    "&pageSize=15&dataType=" + encodeURIComponent("Foundation,SR Legacy,Branded");
+  const d = await fetchJsonTimeout(url, 8000);
+  const items = (d.foods || []).map(normalizeUsda).filter(Boolean);
+  masterCache.set(k, items);
+  return items;
+}
+async function offSearch(q) {
+  const k = "off:" + q.toLowerCase();
+  if (masterCache.has(k)) return masterCache.get(k);
+  const url = "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1" +
+    "&action=process&json=1&page_size=15&search_terms=" + encodeURIComponent(q) +
+    "&fields=" + encodeURIComponent(
+      "code,product_name,brands,serving_size,serving_quantity,nutriments");
+  const d = await fetchJsonTimeout(url, 4000); // never blocks the dropdown
+  const items = (d.products || []).map(normalizeOff).filter(Boolean);
+  masterCache.set(k, items);
+  return items;
+}
+/* Async merge: onUpdate(usdaItems, offItems|null) fires as each lands. */
+function masterSearch(q, onUpdate) {
+  let usda = [], off = null, done = 0;
+  const fire = () => onUpdate(usda, off);
+  usdaSearch(q).then(items => { usda = items; fire(); })
+    .catch(() => fire()).finally(() => { if (++done === 2) fire(); });
+  offSearch(q).then(items => { off = items; fire(); })
+    .catch(() => { off = []; fire(); })
+    .finally(() => { if (++done === 2) fire(); });
+}
+async function importMaster(item) {
+  const existing = findLib(item.name);
+  if (existing) return existing;
+  const row = masterToLibraryRow(item, todayDenver());
+  await put(`'Food Library'!A${libraryNextRow}:T${libraryNextRow}`, [row]);
+  libraryNextRow++;
+  library.push(row.map(v => v === "" ? "" : String(v)));
+  renderLibrary($("libSearch") ? $("libSearch").value : "");
+  return findLib(item.name);
+}
+const masterRowHtml = (item, i, btnLabel) =>
+  `<div class="masterRow"><div class="grow"><b>${esc(item.name)}</b>` +
+  `<span class="srcTag${item.source === "OFF" ? " off" : ""}">` +
+  `${item.source === "USDA" ? "USDA" : "Open Food Facts"}</span>` +
+  `<div class="mut">${esc(item.servingText)} · ${masterCal(item)} cal` +
+  `${item.category ? " · " + esc(item.category) : ""}</div></div>` +
+  `<button data-master="${i}">${btnLabel}</button></div>`;
+
+/* Diary dropdown: Your foods instant, Master fills in async. */
+const mealSearchSeq = {}, mealSearchTimer = {};
+function hideDrop(meal) {
+  const d = document.querySelector(`.foodDrop[data-meal="${meal}"]`);
+  if (d) d.hidden = true;
+}
+function mealSearch(inp) {
+  const meal = inp.dataset.meal, q = inp.value.trim();
+  const drop = document.querySelector(`.foodDrop[data-meal="${meal}"]`);
+  if (!drop) return;
+  const seq = (mealSearchSeq[meal] = (mealSearchSeq[meal] || 0) + 1);
+  if (q.length < 2 || findLib(q)) { drop.hidden = true; return; }
+  const yours = library.filter(r =>
+    r[0].toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  let masterItems = [];
+  const paint = (usda, off, searching) => {
+    if (mealSearchSeq[meal] !== seq) return;
+    masterItems = mergeMaster(usda, off).slice(0, 10);
+    if (!yours.length && !masterItems.length && !searching) {
+      drop.hidden = true; return;
+    }
+    drop.innerHTML =
+      (yours.length ? `<div class="dropHead">Your Food Library</div>` +
+        yours.map(r => `<button type="button" data-yours="${esc(r[0])}">` +
+          `${esc(r[0])}<span class="sub">${esc(r[1] || "")} · ` +
+          `${Math.round(num(r[2]))} cal</span></button>`).join("") : "") +
+      `<div class="dropHead">Master Food Library${searching ? " — searching…" : ""}</div>` +
+      (masterItems.length ? masterItems.map((it, i) =>
+        `<button type="button" data-master="${i}">${esc(it.name)}` +
+        `<span class="srcTag${it.source === "OFF" ? " off" : ""}">` +
+        `${it.source === "USDA" ? "USDA" : "OFF"}</span>` +
+        `<span class="sub">${esc(it.servingText)} · ${masterCal(it)} cal · tap to import</span></button>`
+        ).join("")
+        : `<div class="mut" style="padding:4px 12px 10px">` +
+          `${searching ? "Searching USDA + Open Food Facts…" : "No master matches."}</div>`);
+    drop.hidden = false;
+    drop.querySelectorAll("[data-yours]").forEach(b =>
+      b.onmousedown = e => { e.preventDefault();
+        inp.value = b.dataset.yours; drop.hidden = true;
+        refreshMealAdd(meal, true); });
+    drop.querySelectorAll("[data-master]").forEach(b =>
+      b.onmousedown = async e => { e.preventDefault();
+        const item = masterItems[+b.dataset.master];
+        b.textContent = "Importing…";
+        try {
+          const lib = await importMaster(item);
+          inp.value = lib[0]; drop.hidden = true;
+          refreshMealAdd(meal, true);
+        } catch (err) { alert("Import failed: " + err.message); }
+      });
+  };
+  paint([], null, q.length >= 3);
+  clearTimeout(mealSearchTimer[meal]);
+  if (q.length >= 3)
+    mealSearchTimer[meal] = setTimeout(() => {
+      if (mealSearchSeq[meal] !== seq) return;
+      masterSearch(q, (usda, off) => paint(usda, off, off === null));
+    }, 400);
+}
+
+/* Library tab Master section: search + category browse + import. */
+const MASTER_CATS = [
+  ["Dairy & Eggs", "cheese milk yogurt egg"], ["Beef", "beef steak ground"],
+  ["Pork", "pork ham bacon"], ["Poultry", "chicken turkey"],
+  ["Seafood", "salmon tuna shrimp"], ["Fruits", "apple banana orange"],
+  ["Vegetables", "broccoli carrot potato"], ["Grains & Pasta", "rice pasta bread"],
+  ["Breakfast Cereals", "cereal oatmeal granola"], ["Snacks", "chips crackers popcorn"],
+  ["Sweets", "chocolate cookie ice cream"], ["Beverages", "soda juice cola"],
+  ["Fast Foods", "burger fries pizza"], ["Soups & Sauces", "soup sauce dressing"],
+  ["Nuts & Seeds", "almonds peanut butter"], ["Legumes", "beans lentils hummus"]];
+let masterLibItems = [], masterLibSeq = 0, masterLibTimer = null;
+function runMasterLibSearch(q) {
+  const status = $("masterStatus"), box = $("masterResults");
+  const seq = ++masterLibSeq;
+  if (!q || q.trim().length < 3) {
+    status.textContent = ""; box.innerHTML = ""; masterLibItems = []; return;
+  }
+  status.textContent = "Searching USDA + Open Food Facts…";
+  masterSearch(q.trim(), (usda, off) => {
+    if (seq !== masterLibSeq) return;
+    masterLibItems = mergeMaster(usda, off).slice(0, 25);
+    status.textContent = off === null ? "USDA results in — Open Food Facts still searching…"
+      : masterLibItems.length ? `${masterLibItems.length} master foods — Import copies one into Your Food Library.`
+      : "No master matches.";
+    box.innerHTML = masterLibItems.map((it, i) => masterRowHtml(it, i, "Import")).join("");
+    box.querySelectorAll("[data-master]").forEach(b => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Importing…";
+      try {
+        const lib = await importMaster(masterLibItems[+b.dataset.master]);
+        b.textContent = "✓ In Your Library";
+        status.textContent = `✓ ${lib[0]} added to Your Food Library.`;
+      } catch (e) { b.disabled = false; b.textContent = "Import";
+        status.textContent = "Import failed: " + e.message; }
+    });
+  });
+}
+function initMasterLibrary() {
+  const cats = $("masterCats");
+  if (cats) cats.innerHTML = MASTER_CATS.map(([label, q]) =>
+    `<button type="button" data-cat="${esc(q)}">${esc(label)}</button>`).join("");
+  if (cats) cats.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => {
+    $("masterSearch").value = b.textContent;
+    runMasterLibSearch(b.dataset.cat);
+  });
+  const inp = $("masterSearch");
+  if (inp) inp.oninput = () => {
+    clearTimeout(masterLibTimer);
+    masterLibTimer = setTimeout(() => runMasterLibSearch(inp.value), 400);
+  };
+}
+
+/* Barcode reader: BarcodeDetector where available (Chrome/Android),
+   ZXing CDN fallback (iOS Safari has no BarcodeDetector). OFF product
+   lookup primary, USDA GTIN search fallback. Manual entry always. */
+let bcStream = null, bcStop = null, bcItem = null;
+async function barcodeLookup(code) {
+  code = String(code || "").replace(/\D/g, "");
+  if (code.length < 6) throw new Error("That doesn't look like a barcode number.");
+  try {
+    const d = await fetchJsonTimeout(
+      "https://world.openfoodfacts.org/api/v2/product/" + code +
+      "?fields=" + encodeURIComponent(
+        "code,product_name,brands,serving_size,serving_quantity,nutriments"), 6000);
+    if (d.status === 1 && d.product) {
+      const item = normalizeOff(d.product);
+      if (item) return item;
+    }
+  } catch (e) { /* fall through to USDA */ }
+  const items = await usdaSearch(code);
+  const hit = items.find(it => it.gtin &&
+    it.gtin.replace(/\D/g, "").endsWith(code.replace(/^0+/, ""))) || items[0];
+  if (hit) return hit;
+  throw new Error("No product found for barcode " + code +
+    " in Open Food Facts or USDA.");
+}
+function showBarcodeResult(item) {
+  bcItem = item;
+  $("bcResult").innerHTML =
+    `<div class="masterRow"><div class="grow"><b>${esc(item.name)}</b>` +
+    `<span class="srcTag${item.source === "OFF" ? " off" : ""}">` +
+    `${item.source === "USDA" ? "USDA" : "Open Food Facts"}</span>` +
+    `<div class="mut">${esc(item.servingText)} · ${masterCal(item)} cal</div></div></div>` +
+    `<div class="bcRow3"><select id="bcMeal" aria-label="Meal">` +
+    Object.keys(SECTIONS).map(m => `<option>${m}</option>`).join("") +
+    `</select><button id="bcImportOnly" style="background:var(--blue)">Import only</button>` +
+    `<button id="bcImportAdd">Import + add</button></div>` +
+    `<p class="mut" id="bcDone"></p>`;
+  $("bcImportOnly").onclick = async () => {
+    try { const lib = await importMaster(bcItem);
+      $("bcDone").textContent = `✓ ${lib[0]} in Your Food Library.`;
+    } catch (e) { $("bcDone").textContent = "Import failed: " + e.message; }
+  };
+  $("bcImportAdd").onclick = async () => {
+    const meal = $("bcMeal").value;
+    try {
+      const lib = await importMaster(bcItem);
+      addDrafts[meal] = {food: lib[0], qty: "1", unit: "serving"};
+      renderDiary(diaryRows);
+      stopBarcode();
+      await addFood(meal);
+    } catch (e) { $("bcDone").textContent = "Add failed: " + e.message; }
+  };
+}
+async function handleBarcode(code) {
+  $("bcStatus").textContent = "Looking up " + code + "…";
+  try {
+    const item = await barcodeLookup(code);
+    $("bcStatus").textContent = "Found it:";
+    showBarcodeResult(item);
+  } catch (e) { $("bcStatus").textContent = e.message; }
+}
+function stopBarcode() {
+  if (bcStop) { try { bcStop(); } catch (e) {} bcStop = null; }
+  if (bcStream) { bcStream.getTracks().forEach(t => t.stop()); bcStream = null; }
+  const v = $("bcVideo"); if (v) v.srcObject = null;
+  const card = $("barcodeCard"); if (card) card.hidden = true;
+}
+async function startBarcode() {
+  const card = $("barcodeCard"), video = $("bcVideo"), status = $("bcStatus");
+  card.hidden = false;
+  $("bcResult").innerHTML = "";
+  card.scrollIntoView({behavior: "smooth", block: "start"});
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    status.textContent = "Camera not available here — type the barcode number below.";
+    return;
+  }
+  try {
+    bcStream = await navigator.mediaDevices.getUserMedia(
+      {video: {facingMode: "environment"}, audio: false});
+  } catch (e) {
+    status.textContent = "Camera permission denied — type the barcode number below instead.";
+    return;
+  }
+  video.srcObject = bcStream;
+  await video.play().catch(() => {});
+  status.textContent = "Point the camera at a barcode…";
+  let handled = false;
+  const onCode = code => { if (handled) return; handled = true;
+    if (bcStop) { try { bcStop(); } catch (e) {} bcStop = null; }
+    handleBarcode(code); };
+  if ("BarcodeDetector" in window) {
+    try {
+      const det = new BarcodeDetector({formats:
+        ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"]});
+      const iv = setInterval(async () => {
+        if (!bcStream) { clearInterval(iv); return; }
+        try {
+          const codes = await det.detect(video);
+          if (codes.length) { clearInterval(iv); onCode(codes[0].rawValue); }
+        } catch (e) { /* frame not ready */ }
+      }, 350);
+      bcStop = () => clearInterval(iv);
+      return;
+    } catch (e) { /* fall through to ZXing */ }
+  }
+  // ZXing fallback (iOS Safari): load from CDN on first use only.
+  try {
+    if (!window.ZXingBrowser) await new Promise((res, rej) => {
+      const sc = document.createElement("script");
+      sc.src = "https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js";
+      sc.onload = res; sc.onerror = rej;
+      document.head.appendChild(sc);
+    });
+    const reader = new ZXingBrowser.BrowserMultiFormatReader();
+    const controls = await reader.decodeFromVideoElement(video, (result) => {
+      if (result) onCode(result.getText());
+    });
+    bcStop = () => controls.stop();
+  } catch (e) {
+    status.textContent = "Scanner couldn't start (" + e.message +
+      ") — type the barcode number below.";
+  }
+}
+function initBarcode() {
+  const btn = $("scanBtn");
+  if (btn) btn.onclick = () => startBarcode();
+  const close = $("bcClose");
+  if (close) close.onclick = stopBarcode;
+  const look = $("bcLookup");
+  if (look) look.onclick = () => handleBarcode($("bcManual").value);
+  const man = $("bcManual");
+  if (man) man.onkeydown = e => { if (e.key === "Enter") {
+    e.preventDefault(); handleBarcode(man.value); } };
+}
+
 function renderLibrary(filter="") {
   const f = filter.trim().toLowerCase();
   const data = library.filter(r => r[0] && (!f || r[0].toLowerCase().includes(f)));
@@ -2085,11 +2533,12 @@ async function load() {
   // proxy/timeout blanking everything, and one failure must not kill all.
   const [diary, today, lib, kpi, helper, settings, log] =
     await batchGet([
-      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T500",
+      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T1000",
       "Charts!A3:M5", "Charts!AC2:AN11", "Settings!A2:C20",
       "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
   library = lib.filter(r => r[0]);
+  libraryNextRow = lib.length + 2; // first blank Library row (A2 start)
   $("libraryList").innerHTML = library.map(r =>
     `<option value="${esc(r[0])}">`).join("");
   renderToday(diary, today);
@@ -2379,6 +2828,8 @@ $("refreshBtn").onclick = async () => {
   } finally { refreshing = false; btn.disabled = false; }
 };
 $("libSearch").oninput = e => renderLibrary(e.target.value);
+initMasterLibrary();
+initBarcode();
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", e => {
   e.preventDefault(); deferredPrompt = e; $("install").hidden = false; });
