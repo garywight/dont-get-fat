@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v97 wasm-trust</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v98 chart-labels</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1696,7 +1696,7 @@ function rngBars(id, res, series, opts={}){
           ctx.textAlign = "left"; }
       }
     });
-    if (opts.valueLabels && pts.length <= 31 && totals[i] > 0 && totals[i] <= max) {
+    if (opts.valueLabels && pts.length <= 14 && totals[i] > 0 && totals[i] <= max) {
       ctx.fillStyle = "#0d2a4a"; ctx.textAlign = "center";
       ctx.fillText(Math.round(totals[i]).toLocaleString(), padL + i*bw + bw/2, Y(Math.min(max, totals[i])) - 4);
       ctx.textAlign = "left";
