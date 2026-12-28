@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v71 ex-axis</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v72 outlier-axes</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -277,27 +277,27 @@ canvas.mini{height:180px}
 <div class="wtRange" id="wtRangeLbl"></div>
 <canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p></div>
 <div class="card"><h2>Calories in vs Net</h2><div class="rngTabs" data-chart="calChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="calChartAvg">—</span> <small id="calChartAvgUnit"></small></div><div class="rngRange" id="calChartRange"></div><canvas id="calChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ 1,950 target</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ 1,950 target &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Macros (g)</h2><div class="rngTabs" data-chart="macroChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="macroChartAvg">—</span> <small id="macroChartAvgUnit"></small></div><div class="rngRange" id="macroChartRange"></div><canvas id="macroChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Protein &nbsp;<span style="color:#f5a623">■</span> Carbs &nbsp;<span style="color:#0d8a43">■</span> Fat</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Protein &nbsp;<span style="color:#f5a623">■</span> Carbs &nbsp;<span style="color:#0d8a43">■</span> Fat &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Protein (g)</h2><div class="rngTabs" data-chart="proteinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="proteinChartAvg">—</span> <small id="proteinChartAvgUnit"></small></div><div class="rngRange" id="proteinChartRange"></div><canvas id="proteinChart"></canvas>
-<p class="mut">┄ 135g target</p></div>
+<p class="mut">┄ 135g target &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Caffeine (mg)</h2><div class="rngTabs" data-chart="caffChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="caffChartAvg">—</span> <small id="caffChartAvgUnit"></small></div><div class="rngRange" id="caffChartRange"></div><canvas id="caffChart"></canvas>
-<p class="mut">┄ 100mg limit</p></div>
+<p class="mut">┄ 100mg limit &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Exercise</h2><div class="rngTabs" data-chart="exChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exChartAvg">—</span> <small id="exChartAvgUnit"></small></div><div class="rngRange" id="exChartRange"></div><canvas id="exChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Minutes (0–150, ▲ = over) &nbsp;<span style="color:#f5a623">■</span> Calories (10 cal = 1 min)</p></div>
 <div class="card"><h2>Fiber vs Sugar (g)</h2><div class="rngTabs" data-chart="fiberChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="fiberChartAvg">—</span> <small id="fiberChartAvgUnit"></small></div><div class="rngRange" id="fiberChartRange"></div><canvas id="fiberChart"></canvas>
-<p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ 38g fiber / 50g sugar</p></div>
+<p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ 38g fiber / 50g sugar &nbsp;▲ = outlier clipped</p></div>
 </section>
 
 <section class="tab" id="tab-exercise">
 <div class="heartTiles exTiles" id="exSummary"></div>
 <div class="card"><h2 class="centerH">Calories burned</h2><div class="rngTabs" data-chart="exCalChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exCalChartAvg">—</span> <small id="exCalChartAvgUnit"></small></div><div class="rngRange" id="exCalChartRange"></div><canvas id="exCalChart"></canvas>
-<p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target</p></div>
+<p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
-<p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target</p></div>
+<p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
-<p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace</p></div>
+<p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
 </section>
 
@@ -310,7 +310,7 @@ canvas.mini{height:180px}
 <section class="tab" id="tab-heart">
 <div class="heartTiles" id="heartHeroes"></div>
 <div class="card"><h2>Sleep &amp; resting heart rate</h2><div class="rngTabs" data-chart="heartRestChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartRestChartAvg">—</span> <small id="heartRestChartAvgUnit"></small></div><div class="rngRange" id="heartRestChartRange"></div><canvas id="heartRestChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Sleep avg HR &nbsp;<span style="color:#0d8a43">■</span> Resting HR &nbsp;(bpm)</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Sleep avg HR &nbsp;<span style="color:#0d8a43">■</span> Resting HR &nbsp;(bpm) &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Exercise heart rate</h2><div class="rngTabs" data-chart="heartExChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartExChartAvg">—</span> <small id="heartExChartAvgUnit"></small></div><div class="rngRange" id="heartExChartRange"></div><canvas id="heartExChart"></canvas>
 <p class="mut"><span style="color:#c0392b">■</span> Exercise avg HR &nbsp;<span style="color:#f5a623">■</span> Exercise max HR &nbsp;(bpm)</p></div>
 <div class="card"><h2>Recent days</h2><div id="heartList"></div>
@@ -1474,6 +1474,43 @@ function sleepScoreRanges(entries, now){
   }
   return out.length ? out : ["week", "month"];
 }
+
+/* Outlier-resistant axis cap (Gary, Dec 28): if a few huge values
+   would squash the chart, cap the axis near typical figures and let
+   those bars/points clip with a ▲ marker. Returns null when the
+   data has no real outliers (axis then scales to the max as before).
+   opts: target (chart target/limit), capMax (hard ceiling for cap). */
+function niceCeil(v){
+  if (!(v > 0)) return v;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const steps = [1,1.25,1.5,2,2.5,3,4,5,6,8,10];
+  for (const st of steps) if (st * pow >= v) return st * pow;
+  return 10 * pow;
+}
+function robustCap(values, opts={}){
+  const pos = (values || []).filter(v => v !== null && v !== undefined &&
+    isFinite(v) && v > 0).sort((a,b) => a-b);
+  if (pos.length < 4) return null;
+  const max = pos[pos.length-1];
+  const q = f => pos[Math.min(pos.length-1, Math.floor(f * pos.length))];
+  const median = q(0.5), q90 = q(0.9);
+  const target = opts.target || 0;
+  // Typical-figures level: comfortably above the bulk of the data
+  // and above the target, well below a huge outlier.
+  let base = Math.max(q90 * 1.3, median * 2, target * 1.6);
+  if (opts.floor !== undefined) // line charts: judge spread above axis floor
+    base = opts.floor + Math.max((q90 - opts.floor) * 1.6,
+      (median - opts.floor) * 3, 15);
+  if (opts.capMax) base = Math.min(base, opts.capMax);
+  // No cap unless the max truly dwarfs typical figures.
+  if (max <= base * 1.35) return null;
+  // And only when outliers are few: at most ~10% of points clipped.
+  const clipped = pos.filter(v => v > base).length;
+  if (clipped > Math.max(2, pos.length * 0.12)) return null;
+  let cap = niceCeil(base);
+  if (opts.capMax) cap = Math.min(cap, opts.capMax);
+  return cap < max ? cap : null;
+}
 /* rng-pure-end */
 function rngTabs(id, dflt, redraw, allowed){
   let sel = rngSel(id, dflt);
@@ -1508,7 +1545,13 @@ function rngBars(id, res, series, opts={}){
     Math.max(...series.map(sr => p.vals[sr.key] ?? -Infinity), 0));
   const has = pts.some(p => series.some(sr => p.vals[sr.key] !== null && p.vals[sr.key] !== undefined));
   const min = opts.min ?? Math.min(0, ...pts.flatMap(p => series.map(sr => p.vals[sr.key] ?? 0)));
-  const max = opts.max ?? Math.max(opts.target || 0, opts.target2 || 0, ...totals, 1) * 1.12;
+  // Outlier-resistant axis: cap near typical figures (▲ = clipped),
+  // unless the chart already pins its axis via opts.max.
+  const cap = opts.max === undefined && opts.noCap !== true ?
+    robustCap(totals, {target: Math.max(opts.target || 0, opts.target2 || 0),
+      capMax: opts.capMax}) : null;
+  const max = opts.max ?? cap ??
+    Math.max(opts.target || 0, opts.target2 || 0, ...totals, 1) * 1.12;
   const {iw,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max,min,
     opts.step ? {step:opts.step, labelStep:opts.labelStep || opts.step} : {});
   if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
@@ -1524,19 +1567,26 @@ function rngBars(id, res, series, opts={}){
       const vc = Math.max(min, Math.min(max, v));
       ctx.fillStyle = sr.colorFn ? sr.colorFn(v) : sr.color;
       if (opts.stacked) {
-        ctx.fillRect(padL + i*bw + (bw-gw)/2, Y(base + vc), Math.max(sw-2,1), Math.abs(Y(base) - Y(base + vc)));
-        base += vc;
+        const top = Math.min(max, base + v);
+        if (top > base)
+          ctx.fillRect(padL + i*bw + (bw-gw)/2, Y(top), Math.max(sw-2,1),
+            Math.abs(Y(base) - Y(top)));
+        base += v;
+        if (j === series.length - 1 && totals[i] > max) {
+          ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+          ctx.fillText("▲", padL + i*bw + bw/2, Y(max) + 12);
+          ctx.textAlign = "left"; }
       } else {
         const y0 = Y(Math.max(min, Math.min(max, 0)));
         ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Math.min(Y(vc), y0),
           Math.max(sw-2,1), Math.abs(y0 - Y(vc)));
-        if (opts.clipMark && v > max) { // value clipped by fixed axis
+        if (v > max) { // clipped by axis cap / fixed axis
           ctx.fillStyle = "#fff"; ctx.textAlign = "center";
           ctx.fillText("▲", padL + i*bw + (bw-gw)/2 + j*sw + sw/2, Y(max) + 12);
           ctx.textAlign = "left"; }
       }
     });
-    if (opts.valueLabels && pts.length <= 31 && totals[i] > 0) {
+    if (opts.valueLabels && pts.length <= 31 && totals[i] > 0 && totals[i] <= max) {
       ctx.fillStyle = "#0d2a4a"; ctx.textAlign = "center";
       ctx.fillText(Math.round(totals[i]).toLocaleString(), padL + i*bw + bw/2, Y(Math.min(max, totals[i])) - 4);
       ctx.textAlign = "left";
@@ -1566,7 +1616,12 @@ function rngLines(id, res, series, opts={}){
   if (!vals.length) { ctx.fillText(opts.empty || "No data in this range yet.", padL, padT + 20); return; }
   let min = opts.min ?? Math.floor((Math.min(...vals) - 5) / 5) * 5;
   let max = opts.max ?? Math.ceil((Math.max(...vals) + 5) / 5) * 5;
+  if (opts.max === undefined && opts.noCap !== true) {
+    const cap = robustCap(vals, {capMax: opts.capMax, floor: min});
+    if (cap !== null) max = Math.max(min + 20, Math.ceil(cap / 5) * 5);
+  }
   if (max - min < 20) { min -= 5; max += 5; }
+  const clampV = v => Math.max(min, Math.min(max, v));
   const {iw,Y} = axes(ctx,w,h,padL,padB,padT,padR,max,min,{step:opts.step || 5});
   const X = i => pts.length < 2 ? padL + iw/2 : padL + i/(pts.length-1)*iw;
   series.forEach(sr => {
@@ -1574,12 +1629,18 @@ function rngLines(id, res, series, opts={}){
     let pen = false;
     pts.forEach((p,i) => { const v = p.vals[sr.key];
       if (v === null || v === undefined) { pen = false; return; }
-      pen ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); pen = true; });
+      pen ? ctx.lineTo(X(i), Y(clampV(v))) : ctx.moveTo(X(i), Y(clampV(v))); pen = true; });
     ctx.stroke(); ctx.lineWidth = 1;
     if (pts.length <= 40) { ctx.fillStyle = sr.color;
       pts.forEach((p,i) => { const v = p.vals[sr.key];
         if (v === null || v === undefined) return;
-        ctx.beginPath(); ctx.arc(X(i), Y(v), 3, 0, 7); ctx.fill(); }); }
+        ctx.beginPath(); ctx.arc(X(i), Y(clampV(v)), 3, 0, 7); ctx.fill(); }); }
+    // ▲ marker on points clipped by the axis cap.
+    ctx.fillStyle = sr.color; ctx.textAlign = "center";
+    pts.forEach((p,i) => { const v = p.vals[sr.key];
+      if (v !== null && v !== undefined && v > max)
+        ctx.fillText("▲", X(i), Y(max) + 12); });
+    ctx.textAlign = "left";
   });
   ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
   const step = res.sel === "week" ? 1 : res.sel === "month" ? 6 : res.sel === "year" ? 8 : 4;
@@ -1612,14 +1673,14 @@ function drawCharts(){
   };
   chart("calChart", ["cal","net"],
     [{key:"cal",color:"#1f6fd6"},{key:"net",color:"#0d2a4a"}],
-    {target:1950,targetLabel:"1,950"}, "cal", "cal in / logged day");
+    {target:1950,targetLabel:"1,950",capMax:3500}, "cal", "cal in / logged day");
   chart("macroChart", ["protein","carbs","fat"],
     [{key:"protein",color:"#1f6fd6"},{key:"carbs",color:"#f5a623"},
-     {key:"fat",color:"#0d8a43"}], {stacked:true}, "protein", "g protein / logged day");
+     {key:"fat",color:"#0d8a43"}], {stacked:true,capMax:600}, "protein", "g protein / logged day");
   chart("proteinChart", ["protein"], [{key:"protein",color:"#1f6fd6"}],
-    {target:135,targetLabel:"135g"}, "protein", "g / logged day");
+    {target:135,targetLabel:"135g",capMax:250}, "protein", "g / logged day");
   chart("caffChart", ["caff"], [{key:"caff",color:"#7b4fa6"}],
-    {target:100,targetLabel:"100mg"}, "caff", "mg / logged day");
+    {target:100,targetLabel:"100mg",capMax:250}, "caff", "mg / logged day");
   // Exercise min + cal: minutes axis fixed 0-150 on every tab so a
   // 300+ min outlier can't squash the chart; over-150 bars clip at
   // the top with a ▲ marker. Calories use a fixed scale (10 cal =
@@ -1637,7 +1698,7 @@ function drawCharts(){
   }
   chart("fiberChart", ["fiber","sugar"],
     [{key:"fiber",color:"#0d8a43"},{key:"sugar",color:"#c0392b"}],
-    {target:38,targetLabel:"38g",target2:50,target2Label:"50g"},
+    {target:38,targetLabel:"38g",target2:50,target2Label:"50g",capMax:150},
     "fiber", "g fiber / logged day");
   drawWeight();
 }
@@ -1741,6 +1802,7 @@ function drawExercise() {
     const res = rngPoints(sel, entries, [key], "allAvg");
     rngHeader(id, fmtAvg(res.overall[key]), unit, res.start, res.end);
     rngBars(id, res, [{key, color}], {target, targetLabel:label, valueLabels:true,
+      capMax: key === "cal" ? 1250 : 150,
       empty:"No workouts in this range yet."});
   };
   daily("exCalChart", "cal", "#f5a623", 500, "500 cal", "cal / day");
@@ -1752,7 +1814,7 @@ function drawExercise() {
   rngHeader("exWeekChart", fmtAvg(res.overall.min),
     weekly ? "min / week" : "min / day", res.start, res.end);
   rngBars("exWeekChart", res, [{key:"min",color:"#0d8a43"}],
-    {target: weekly ? 350 : 50,
+    {target: weekly ? 350 : 50, capMax: weekly ? 750 : 150,
      targetLabel: weekly ? "350" : "50 min",
      valueLabels:true, empty:"No workouts in this range yet."});
 }
