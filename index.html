@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v92 shortcut-scan</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v93 wasm-scan</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -2639,6 +2639,43 @@ async function getDetector() {
   } catch (e) { bcDetector = false; }
   return bcDetector || null;
 }
+let bcWasmPromise = null;
+function loadWasm() {
+  if (window.ZXingWASM) return Promise.resolve(window.ZXingWASM);
+  if (!bcWasmPromise) bcWasmPromise = new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = "zxing-wasm-reader.js";
+    sc.onload = () => {
+      if (!window.ZXingWASM) return rej(new Error("ZXingWASM global missing"));
+      try { ZXingWASM.prepareZXingModule({overrides: {
+        locateFile: (path) => path.endsWith(".wasm") ? "zxing_reader.wasm" : path
+      }}); } catch(e) {}
+      res(window.ZXingWASM);
+    };
+    sc.onerror = () => { bcWasmPromise = null; rej(new Error("wasm reader load failed")); };
+    document.head.appendChild(sc);
+  });
+  return bcWasmPromise;
+}
+async function decodeCanvasWasm(canvas, errs) {
+  try {
+    const W = await loadWasm();
+    const ctx = canvas.getContext("2d");
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const results = await W.readBarcodes(img, {
+      formats: ["UPC-A", "UPC-E", "EAN-13", "EAN-8"],
+      tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true
+    });
+    for (const r of results || []) {
+      const v = String(r.text || "").replace(/\D/g, "");
+      if (barcodeReadOk(v)) return v;
+      if (errs && r.text) errs.push("wasm read \"" + r.text + "\"");
+    }
+  } catch (e) {
+    if (errs) errs.push("wasm: " + (e.name || "Error") + " " + (e.message || e));
+  }
+  return null;
+}
 let bcH5Promise = null;
 function loadHtml5() {
   if (window.Html5Qrcode) return Promise.resolve(window.Html5Qrcode);
@@ -2736,6 +2773,8 @@ async function decodeCanvas(canvas, both, errs) {
       (e.name || "Error") + " " + (e.message || "")); }
     if (!both) return null;
   }
+  const wasmHit = await decodeCanvasWasm(canvas, errs);
+  if (wasmHit) return wasmHit;
   try {
     const reader = await loadZXing();
     const r = reader.decodeFromCanvas(canvas);
