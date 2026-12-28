@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v75 clean-goals</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v76 exercise-minutes</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -294,12 +294,10 @@ canvas.mini{height:180px}
 <div class="heartTiles exTiles" id="exSummary"></div>
 <div class="card"><h2 class="centerH">Calories burned</h2><div class="rngTabs" data-chart="exCalChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exCalChartAvg">—</span> <small id="exCalChartAvgUnit"></small></div><div class="rngRange" id="exCalChartRange"></div><canvas id="exCalChart"></canvas>
 <p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ Goal: 500 cal/day &nbsp;▲ = outlier clipped</p></div>
-<div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
+<div class="card"><h2 class="centerH">Exercise Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
 <p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ Goal: 50 min/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Steps</h2><div class="rngTabs" data-chart="stepsChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="stepsChartAvg">—</span> <small id="stepsChartAvgUnit"></small></div><div class="rngRange" id="stepsChartRange"></div><canvas id="stepsChart"></canvas>
 <p class="mut legend"><span style="color:#0e7c86">■</span> Steps per day (Apple Watch/phone, CASE inputs) &nbsp;┄ Goal: <span id="stepsGoalLegend">7,500</span> steps/day &nbsp;▲ = outlier clipped</p></div>
-<div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
-<p class="mut legend" id="exWeekLegend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ Goal: 350 min/week pace &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
 </section>
 
@@ -1406,10 +1404,10 @@ function rngWindow(sel, now){
 }
 /* entries: [{t, vals:{key:number|null}, logged:bool}]
    agg: "loggedAvg" avg over logged entries, "allAvg" avg over all days in
-   bucket (missing = 0), "sum" bucket total, "presentAvg" avg of non-null. */
-function rngPoints(sel, entries, keys, agg, bucketOverride, now){
+   bucket (missing = 0), "presentAvg" avg of non-null. */
+function rngPoints(sel, entries, keys, agg, now){
   const {cfg, start, end} = rngWindow(sel, now);
-  const bucket = bucketOverride || cfg.bucket;
+  const bucket = cfg.bucket;
   const inWin = (entries || []).filter(e => e.t >= start && e.t <= end);
   const byDay = new Map(inWin.map(e => [e.t, e]));
   const points = [];
@@ -1428,8 +1426,7 @@ function rngPoints(sel, entries, keys, agg, bucketOverride, now){
         else { sum += (v || 0); n++; }
       }
       counts[k] = n;
-      vals[k] = agg === "sum" ? sum :
-        agg === "allAvg" ? sum / days :
+      vals[k] = agg === "allAvg" ? sum / days :
         n ? sum / n : null;
     });
     points.push({t: b + (days - 1) * 864e5 / 2, vals, counts});
@@ -1442,7 +1439,6 @@ function rngPoints(sel, entries, keys, agg, bucketOverride, now){
       else if (agg === "presentAvg") { if (v !== null && v !== undefined) { sum += v; n++; } }
       else if (v !== null && v !== undefined) { sum += v; n++; } });
     overall[k] = agg === "allAvg" ? sum / cfg.days :
-      agg === "sum" ? (points.length ? sum / points.length : null) :
       n ? sum / n : null;
     overall[k + "N"] = n;
   });
@@ -1831,18 +1827,6 @@ function drawExercise() {
       {target:goal, targetLabel:goal.toLocaleString(), capMax:15000,
        valueLabels:true, empty:"No step data in this range yet."});
   }
-  // Weekly minutes: Week = daily, Month–Year = weekly totals.
-  const sel = rngTabs("exWeekChart", "6m", drawExercise);
-  const weekly = sel !== "week";
-  const res = rngPoints(sel, entries, ["min"], "sum", weekly ? 7 : 1);
-  rngHeader("exWeekChart", fmtAvg(res.overall.min),
-    weekly ? "min / week" : "min / day", res.start, res.end);
-  const wl=$("exWeekLegend");
-  if(wl) wl.innerHTML='<span style="color:#0d8a43">■</span> '+(weekly?"Minutes per 7 days &nbsp;┄ Goal: 350 min/week pace":"Minutes per day &nbsp;┄ Goal: 50 min/day")+' &nbsp;▲ = outlier clipped';
-  rngBars("exWeekChart", res, [{key:"min",color:"#0d8a43"}],
-    {target: weekly ? 350 : 50, capMax: weekly ? 750 : 150,
-     targetLabel: weekly ? "350" : "50 min",
-     valueLabels:true, empty:"No workouts in this range yet."});
 }
 const scoreQuality = v => v >= 90 ? "Excellent" : v >= 75 ? "Good" : v >= 60 ? "Fair" : "Low";
 const scoreColor = v => v >= 90 ? "#0d8a43" : v >= 75 ? "#1f6fd6" : v >= 60 ? "#f5a623" : "#c0392b";
