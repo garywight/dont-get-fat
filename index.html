@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v95 strip-vote</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v96 rotate90</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -2657,6 +2657,15 @@ function loadWasm() {
   });
   return bcWasmPromise;
 }
+function rotateCanvas(canvas, deg) {
+  const c = document.createElement("canvas");
+  c.width = canvas.height; c.height = canvas.width;
+  const ctx = c.getContext("2d");
+  ctx.translate(c.width/2, c.height/2);
+  ctx.rotate(deg * Math.PI / 180);
+  ctx.drawImage(canvas, -canvas.width/2, -canvas.height/2);
+  return c;
+}
 async function decodeCanvasWasm(canvas, errs) {
   try {
     const W = await loadWasm();
@@ -2790,6 +2799,9 @@ async function decodeCanvas(canvas, both, errs) {
       errs.push("ZXing: " + (e.name || "Error") + " " + (e.message || ""));
   }
   if (both) {
+    const rot = await decodeCanvasWasm(rotateCanvas(canvas, 90), errs) ||
+      await decodeCanvasWasm(rotateCanvas(canvas, -90), errs);
+    if (rot) return rot;
     try {
       const reader = await loadZXing();
       const r = reader.decodeFromCanvas(thresholdCanvas(canvas));
@@ -3038,6 +3050,8 @@ async function startBarcode(meal) {
               frame % 2 === 0, 1600)
           : drawToCanvas(video, video.videoWidth, video.videoHeight, frame % 2 === 0);
         let hit = await decodeCanvas(canvas, bcIsIOS && frame % 3 === 0);
+        if (!hit && bcIsIOS && frame % 4 === 0)
+          hit = await decodeCanvasWasm(rotateCanvas(canvas, 90), []);
         if (!hit && bcIsIOS && frame % 8 === 0) {
           // Auto-burst: periodically run the full Snap pipeline
           // (all decoders, full frame) without Gary tapping Snap.
