@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v94 valid-only</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v95 strip-vote</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -2664,7 +2664,9 @@ async function decodeCanvasWasm(canvas, errs) {
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const results = await W.readBarcodes(img, {
       formats: ["UPC-A", "UPC-E", "EAN-13", "EAN-8"],
-      tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true
+      tryHarder: true, tryRotate: true, tryInvert: false,
+      tryDownscale: true, maxNumberOfSymbols: 1,
+      binarizer: "LocalAverage"
     });
     for (const r of results || []) {
       const v = String(r.text || "").replace(/\D/g, "");
@@ -3021,6 +3023,7 @@ async function startBarcode(meal) {
     "frame — it reads and looks up automatically. Tap it to focus. " +
     "Snap is the fallback if auto can't.";
   let alive = true, last = 0, frame = 0;
+  const votes = {};
   bcStop = () => { alive = false; };
   const loop = async ts => {
     if (!alive || !bcOpen) return;
@@ -3042,7 +3045,12 @@ async function startBarcode(meal) {
             video.videoHeight, false, 4000);
           hit = await decodeStill(still, still.width, still.height, []);
         }
-        if (hit && alive && bcOpen) { alive = false; bcBusy = false; handleBarcode(hit); return; }
+        if (hit && alive && bcOpen) {
+          if (!bcIsIOS) { alive = false; bcBusy = false; handleBarcode(hit); return; }
+          votes[hit] = (votes[hit] || 0) + 1;
+          if (votes[hit] >= 2) { alive = false; bcBusy = false; handleBarcode(hit); return; }
+          status.textContent = "Reading… hold steady in the frame.";
+        }
       } catch (e) { /* keep scanning */ }
       bcBusy = false;
     }
