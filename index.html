@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v96 rotate90</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v97 wasm-trust</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -2681,7 +2681,7 @@ async function decodeCanvasWasm(canvas, errs) {
       const v = String(r.text || "").replace(/\D/g, "");
       if (r.isValid === false) continue;
       if (v.length < 12) continue; // short UPC-E reads misdecode too often
-      if (barcodeReadOk(v)) return v;
+      if (barcodeReadOk(v)) { window.__bcWasmHit = v; return v; }
       if (errs && r.text) errs.push("wasm read \"" + r.text + "\"");
     }
   } catch (e) {
@@ -3062,7 +3062,7 @@ async function startBarcode(meal) {
         if (hit && alive && bcOpen) {
           if (!bcIsIOS) { alive = false; bcBusy = false; handleBarcode(hit); return; }
           votes[hit] = (votes[hit] || 0) + 1;
-          if (votes[hit] >= 2) { alive = false; bcBusy = false; handleBarcode(hit); return; }
+          if (votes[hit] >= 2 || window.__bcWasmHit === hit) { alive = false; bcBusy = false; handleBarcode(hit); return; }
           status.textContent = "Reading… hold steady in the frame.";
         }
       } catch (e) { /* keep scanning */ }
