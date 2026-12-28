@@ -266,7 +266,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v81 scanner-camera</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v82 ios-scanner</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -401,7 +401,7 @@ canvas.mini{height:180px}
 </main>
 <div id="bcOverlay" hidden role="dialog" aria-modal="true" aria-label="Scan barcode">
 <div class="bcTop"><h2>Scan barcode</h2><button id="bcClose" type="button">✕ Close</button></div>
-<div class="bcView"><video id="bcVideo" playsinline muted autoplay></video><canvas id="bcCanvas" hidden></canvas><div class="bcAim" aria-hidden="true"></div></div>
+<div class="bcView"><video id="bcVideo" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video><canvas id="bcCanvas" hidden></canvas><div class="bcAim" aria-hidden="true"></div></div>
 <div class="bcPanel">
 <p id="bcStatus">Point the camera at a barcode…</p>
 <div class="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcSwitch" type="button" hidden>🔄 Camera</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
@@ -2382,7 +2382,10 @@ function scoreCameraLabel(label) {
 /* barcode:end */
 let bcStream = null, bcStop = null, bcItem = null, bcMealTarget = "Snacks",
     bcBusy = false, bcDetector = null, bcReader = null, bcTorchOn = false,
-    bcOpen = false, bcPaused = false, bcCams = [], bcCamIdx = -1;
+    bcOpen = false, bcPaused = false, bcCams = [], bcCamIdx = -1,
+    bcZxingPromise = null, bcZxingErr = "";
+const bcIsIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 async function barcodeLookup(code) {
   const digits = String(code || "").replace(/\D/g, "");
   const cands = barcodeCandidates(digits);
@@ -2480,25 +2483,41 @@ function stopBarcode() {
   document.body.classList.remove("bcOpen");
 }
 async function loadZXing() {
-  if (!window.ZXingBrowser) await new Promise((res, rej) => {
-    const sc = document.createElement("script");
-    sc.src = "https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js";
-    sc.onload = res; sc.onerror = () => rej(new Error("ZXing failed to load"));
-    document.head.appendChild(sc);
-  });
-  if (!bcReader) {
-    let hints;
-    try {
-      hints = new Map();
-      hints.set(ZXingBrowser.DecodeHintType.TRY_HARDER, true);
-      hints.set(ZXingBrowser.DecodeHintType.POSSIBLE_FORMATS,
-        [ZXingBrowser.BarcodeFormat.UPC_A, ZXingBrowser.BarcodeFormat.UPC_E,
-         ZXingBrowser.BarcodeFormat.EAN_13, ZXingBrowser.BarcodeFormat.EAN_8,
-         ZXingBrowser.BarcodeFormat.CODE_128]);
-    } catch (e) { hints = undefined; }
-    bcReader = new ZXingBrowser.BrowserMultiFormatReader(hints);
-  }
-  return bcReader;
+  // v82: the old CDN path 404s — iOS has no
+  // BarcodeDetector, so iPhone scanning never had a decoder at all.
+  // ZXing is now vendored in the repo (zxing.min.js, @zxing/browser
+  // 0.1.5 UMD, global ZXingBrowser); CDNs are fallback only.
+  if (bcReader) return bcReader;
+  if (!bcZxingPromise) bcZxingPromise = (async () => {
+    const srcs = ["zxing.min.js",
+      "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js",
+      "https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"];
+    let lastErr = null;
+    for (const src of srcs) {
+      if (window.ZXingBrowser) break;
+      try {
+        await new Promise((res, rej) => {
+          const sc = document.createElement("script");
+          sc.src = src;
+          sc.onload = res;
+          sc.onerror = () => rej(new Error("load failed: " + src));
+          document.head.appendChild(sc);
+        });
+      } catch (e) { lastErr = e; }
+    }
+    if (!window.ZXingBrowser) {
+      bcZxingPromise = null;   // allow a later retry, don't spam per frame
+      bcZxingErr = lastErr ? lastErr.message : "ZXing global missing";
+      throw new Error("ZXing decoder failed to load (" + bcZxingErr +
+        ") — check connection, or type the number.");
+    }
+    // 1D-only reader: faster than multi-format on iPhone CPUs, and the
+    // UMD bundle exports no DecodeHintType, so hints were never applied.
+    bcReader = new ZXingBrowser.BrowserMultiFormatOneDReader();
+    bcZxingErr = "";
+    return bcReader;
+  })();
+  return bcZxingPromise;
 }
 async function getDetector() {
   if (bcDetector !== null) return bcDetector || null;
@@ -2556,7 +2575,9 @@ function drawToCanvas(source, sw, sh, crop, maxW) {
 }
 async function decodeStill(source, sw, sh, errs, onStep) {
   // Full frame at full res, center crop, then downscaled crop; both engines.
-  const tries = [[false, 4000], [true, 4000], [true, 1600], [false, 1600]];
+  const tries = bcIsIOS
+    ? [[true, 1600], [false, 1600], [true, 4000], [false, 4000]]
+    : [[false, 4000], [true, 4000], [true, 1600], [false, 1600]];
   for (let i = 0; i < tries.length; i++) {
     if (onStep) onStep(i + 1, tries.length);
     const hit = await decodeCanvas(
@@ -2626,25 +2647,43 @@ async function bcEnumerate() {
 }
 async function bcOpenCamera(deviceId) {
   const video = $("bcVideo"), status = $("bcStatus");
-  if (bcStream) { bcStream.getTracks().forEach(t => t.stop()); bcStream = null; }
   const base = {width: {ideal: 1920}, height: {ideal: 1080},
                 frameRate: {ideal: 30}};
-  const tries = deviceId
-    ? [{video: {...base, deviceId: {exact: deviceId}}, audio: false},
-       {video: {deviceId: {exact: deviceId}}, audio: false}]
-    : [{video: {...base, facingMode: {ideal: "environment"}}, audio: false},
-       {video: {facingMode: "environment"}, audio: false},
-       {video: true, audio: false}];
-  let lastErr = null;
+  // iOS Safari/PWA rejects or mishandles fancy constraints — start
+  // dead simple there; Android keeps the hi-res ask that works.
+  const tries = bcIsIOS
+    ? (deviceId
+        ? [{video: {deviceId: {exact: deviceId}}, audio: false},
+           {video: {facingMode: {ideal: "environment"}}, audio: false},
+           {video: true, audio: false}]
+        : [{video: {facingMode: {ideal: "environment"}}, audio: false},
+           {video: true, audio: false}])
+    : (deviceId
+        ? [{video: {...base, deviceId: {exact: deviceId}}, audio: false},
+           {video: {deviceId: {exact: deviceId}}, audio: false}]
+        : [{video: {...base, facingMode: {ideal: "environment"}}, audio: false},
+           {video: {facingMode: "environment"}, audio: false},
+           {video: true, audio: false}]);
+  let stream = null, lastErr = null;
   for (const c of tries) {
-    try { bcStream = await navigator.mediaDevices.getUserMedia(c); break; }
+    try { stream = await navigator.mediaDevices.getUserMedia(c); break; }
     catch (e) { lastErr = e; }
   }
-  if (!bcStream) throw lastErr || new Error("no camera");
+  if (!stream) throw lastErr || new Error("no camera");
+  // Only stop the old stream once the new one exists — v81 stopped it
+  // first, so a failed camera switch left a dead black viewer.
+  if (bcStream) bcStream.getTracks().forEach(t => t.stop());
+  bcStream = stream;
+  video.muted = true; video.playsInline = true;
   video.srcObject = bcStream;
-  await video.play().catch(() => {});
+  try { await video.play(); }
+  catch (e) {
+    status.textContent = "Camera is on but video didn't start (" +
+      (e.name || "Error") + ") — tap the picture to start it.";
+    video.onclick = () => video.play().catch(() => {});
+  }
   const track = bcStream.getVideoTracks()[0];
-  const caps = track.getCapabilities ? track.getCapabilities() : {};
+  const caps = (!bcIsIOS && track.getCapabilities) ? track.getCapabilities() : {};
   const adv = [];
   if (caps.focusMode && caps.focusMode.includes("continuous"))
     adv.push({focusMode: "continuous"});
@@ -2666,7 +2705,9 @@ async function bcOpenCamera(deviceId) {
   $("bcDiag").textContent = (track.label || "camera") + " · " +
     (set.width || video.videoWidth || "?") + "×" +
     (set.height || video.videoHeight || "?") + " · " +
-    (det ? "BarcodeDetector" : "ZXing") +
+    (det ? "BarcodeDetector"
+         : "ZXing " + (bcReader ? "loaded" : bcZxingErr ? "FAILED: " + bcZxingErr : "loading…")) +
+    (bcIsIOS ? " · iOS" : "") +
     (caps.focusMode ? " · focus " + caps.focusMode.join("/") : " · no focus control") +
     (caps.zoom ? " · zoom " + caps.zoom.min + "–" + caps.zoom.max : "");
   return track;
@@ -2688,14 +2729,29 @@ async function startBarcode(meal) {
     return;
   }
   status.textContent = "Starting camera…";
+  // Preload the decoder in parallel (iOS has no BarcodeDetector);
+  // surface load failure in diagnostics instead of failing silently.
+  getDetector().then(det => { if (!det) loadZXing().then(() => {
+      const d = $("bcDiag");
+      if (d && /ZXing loading/.test(d.textContent))
+        d.textContent = d.textContent.replace("ZXing loading…", "ZXing loaded");
+    }).catch(e => { $("bcDiag").textContent = "ZXing FAILED: " + e.message; }); });
   let track;
   try { track = await bcOpenCamera(localStorage.getItem("dgf_bc_cam") || null); }
   catch (e) {
     // Saved camera may be gone; retry with default rear camera.
     try { localStorage.removeItem("dgf_bc_cam"); track = await bcOpenCamera(null); }
     catch (e2) {
-      status.textContent = "Camera failed (" + (e2.name || "Error") + ": " +
-        (e2.message || "") + ") — Upload photo or type the number instead.";
+      const denied = e2.name === "NotAllowedError" || e2.name === "SecurityError";
+      status.textContent = denied
+        ? "Camera permission denied. " + (bcIsIOS
+            ? "On iPhone: Settings → Safari → Camera → Allow (for the installed app: Settings → Privacy & Security → Camera), then reopen the scanner."
+            : "Allow camera access for this site in the browser, then reopen the scanner.") +
+          " Or Upload photo / type the number."
+        : "Camera failed (" + (e2.name || "Error") + ": " +
+          (e2.message || "") + ") — Upload photo or type the number instead.";
+      $("bcDiag").textContent = "getUserMedia: " + (e2.name || "Error") +
+        " " + (e2.message || "");
       return;
     }
   }
@@ -2707,7 +2763,7 @@ async function startBarcode(meal) {
   $("bcSwitch").hidden = rear.length < 2;
   const curId = track.getSettings ? track.getSettings().deviceId : null;
   bcCamIdx = bcCams.findIndex(c => c.id === curId);
-  if (rear.length && bcCams[0].id !== curId &&
+  if (!bcIsIOS && rear.length && bcCams[0].id !== curId &&
       scoreCameraLabel(track.label) < bcCams[0].score &&
       !localStorage.getItem("dgf_bc_cam")) {
     try {
@@ -2722,11 +2778,15 @@ async function startBarcode(meal) {
   bcStop = () => { alive = false; };
   const loop = async ts => {
     if (!alive || !bcOpen) return;
-    if (bcStream && !bcBusy && !bcPaused && ts - last > 140 && video.videoWidth) {
+    if (bcStream && !bcBusy && !bcPaused &&
+        ts - last > (bcIsIOS ? 300 : 140) && video.videoWidth) {
       last = ts; bcBusy = true; frame++;
       try {
-        const canvas = drawToCanvas(video, video.videoWidth,
-          video.videoHeight, frame % 2 === 0);
+        // ZXing on iPhone CPU: smaller crop-only frames, or decode
+        // blocks the main thread and the preview stutters/freezes.
+        const canvas = bcIsIOS
+          ? drawToCanvas(video, video.videoWidth, video.videoHeight, true, 1100)
+          : drawToCanvas(video, video.videoWidth, video.videoHeight, frame % 2 === 0);
         const hit = await decodeCanvas(canvas, false);
         if (hit && alive && bcOpen) { alive = false; bcBusy = false; handleBarcode(hit); return; }
       } catch (e) { /* keep scanning */ }
