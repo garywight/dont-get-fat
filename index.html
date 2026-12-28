@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v74 steps</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v75 clean-goals</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -275,37 +275,37 @@ canvas.mini{height:180px}
 <div class="wtAvgLbl">Average</div>
 <div class="wtAvg"><span id="wtAvgVal">—</span> <small>lbs</small></div>
 <div class="wtRange" id="wtRangeLbl"></div>
-<canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p></div>
+<canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p><p class="mut legend">┄ Goal: 175 lbs</p></div>
 <div class="card"><h2>Calories in vs Net</h2><div class="rngTabs" data-chart="calChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="calChartAvg">—</span> <small id="calChartAvgUnit"></small></div><div class="rngRange" id="calChartRange"></div><canvas id="calChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ 1,950 target &nbsp;▲ = outlier clipped</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ Goal: 1,950 cal/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Macros (g)</h2><div class="rngTabs" data-chart="macroChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="macroChartAvg">—</span> <small id="macroChartAvgUnit"></small></div><div class="rngRange" id="macroChartRange"></div><canvas id="macroChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Protein &nbsp;<span style="color:#f5a623">■</span> Carbs &nbsp;<span style="color:#0d8a43">■</span> Fat &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Protein (g)</h2><div class="rngTabs" data-chart="proteinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="proteinChartAvg">—</span> <small id="proteinChartAvgUnit"></small></div><div class="rngRange" id="proteinChartRange"></div><canvas id="proteinChart"></canvas>
-<p class="mut">┄ 135g target &nbsp;▲ = outlier clipped</p></div>
+<p class="mut">┄ Goal: 135g protein/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Caffeine (mg)</h2><div class="rngTabs" data-chart="caffChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="caffChartAvg">—</span> <small id="caffChartAvgUnit"></small></div><div class="rngRange" id="caffChartRange"></div><canvas id="caffChart"></canvas>
-<p class="mut">┄ 100mg limit &nbsp;▲ = outlier clipped</p></div>
+<p class="mut">┄ Limit: 100mg/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Exercise</h2><div class="rngTabs" data-chart="exChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exChartAvg">—</span> <small id="exChartAvgUnit"></small></div><div class="rngRange" id="exChartRange"></div><canvas id="exChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Minutes (0–150, ▲ = over) &nbsp;<span style="color:#f5a623">■</span> Calories (10 cal = 1 min)</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Minutes (0–150, ▲ = over) &nbsp;<span style="color:#f5a623">■</span> Calories (10 cal = 1 min) &nbsp;┄ Goal: 50 min/day (= 500 cal) &nbsp;▲ = over</p></div>
 <div class="card"><h2>Fiber vs Sugar (g)</h2><div class="rngTabs" data-chart="fiberChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="fiberChartAvg">—</span> <small id="fiberChartAvgUnit"></small></div><div class="rngRange" id="fiberChartRange"></div><canvas id="fiberChart"></canvas>
-<p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ 38g fiber / 50g sugar &nbsp;▲ = outlier clipped</p></div>
+<p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ Goals: 38g fiber · 50g sugar limit &nbsp;▲ = outlier clipped</p></div>
 </section>
 
 <section class="tab" id="tab-exercise">
 <div class="heartTiles exTiles" id="exSummary"></div>
 <div class="card"><h2 class="centerH">Calories burned</h2><div class="rngTabs" data-chart="exCalChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exCalChartAvg">—</span> <small id="exCalChartAvgUnit"></small></div><div class="rngRange" id="exCalChartRange"></div><canvas id="exCalChart"></canvas>
-<p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target &nbsp;▲ = outlier clipped</p></div>
+<p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ Goal: 500 cal/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
-<p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target &nbsp;▲ = outlier clipped</p></div>
+<p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ Goal: 50 min/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Steps</h2><div class="rngTabs" data-chart="stepsChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="stepsChartAvg">—</span> <small id="stepsChartAvgUnit"></small></div><div class="rngRange" id="stepsChartRange"></div><canvas id="stepsChart"></canvas>
-<p class="mut legend"><span style="color:#0e7c86">■</span> Steps per day (Apple Watch/phone, CASE inputs) &nbsp;┄ <span id="stepsGoalLegend">7,500</span> goal &nbsp;▲ = outlier clipped</p></div>
+<p class="mut legend"><span style="color:#0e7c86">■</span> Steps per day (Apple Watch/phone, CASE inputs) &nbsp;┄ Goal: <span id="stepsGoalLegend">7,500</span> steps/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
-<p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace &nbsp;▲ = outlier clipped</p></div>
+<p class="mut legend" id="exWeekLegend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ Goal: 350 min/week pace &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
 </section>
 
 <section class="tab" id="tab-sleep">
 <div class="card" id="sleepScoreCard"></div>
-<div class="card" style="padding:14px 16px 10px"><h2 class="centerH" style="margin-bottom:6px">Sleep Score</h2><div class="rngTabs" data-chart="sleepScoreChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="sleepScoreChartAvg">—</span> <small id="sleepScoreChartAvgUnit"></small></div><div class="rngRange" id="sleepScoreChartRange"></div><canvas id="sleepScoreChart" class="mini"></canvas></div>
+<div class="card" style="padding:14px 16px 10px"><h2 class="centerH" style="margin-bottom:6px">Sleep Score</h2><div class="rngTabs" data-chart="sleepScoreChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="sleepScoreChartAvg">—</span> <small id="sleepScoreChartAvgUnit"></small></div><div class="rngRange" id="sleepScoreChartRange"></div><canvas id="sleepScoreChart" class="mini"></canvas><p class="mut legend">┄ Score thresholds: 90 Excellent · 75 Good · 60 Fair</p></div>
 <div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
 </section>
 
@@ -1203,22 +1203,11 @@ function axes(ctx,w,h,padL,padB,padT,padR,max,min=0,opts={}){
   ctx.textAlign="left"; ctx.textBaseline="alphabetic";
   return {iw,ih,Y,ticks,step,grid};
 }
-function targetLine(ctx,w,padL,padR,Y,v,label){
+function targetLine(ctx,w,padL,padR,Y,v){
+  // Dashed goal/target line with NO text on the chart (Gary, Dec 28:
+  // labels were too busy). Each chart's legend below explains it.
   ctx.strokeStyle="#f5a623"; ctx.setLineDash([5,4]); ctx.beginPath();
   ctx.moveTo(padL,Y(v)); ctx.lineTo(w-padR,Y(v)); ctx.stroke(); ctx.setLineDash([]);
-  if(label){
-    // Goal label on the LEFT in smaller type (Gary, Dec 28): on the right
-    // it collided with the newest data entries. White backing keeps it
-    // readable over bars/lines at the left edge.
-    const prevFont=ctx.font;
-    ctx.font="9px Roboto, sans-serif"; ctx.textAlign="left";
-    const tw=ctx.measureText(label).width;
-    ctx.fillStyle="rgba(255,255,255,.85)";
-    ctx.fillRect(padL+2,Y(v)-12,tw+4,11);
-    ctx.fillStyle="#5a6b7d";
-    ctx.fillText(label,padL+4,Y(v)-3);
-    ctx.font=prevFont;
-  }
 }
 function groupedBars(id, series, opts={}){
   const cv=$(id); if(!cv||!cv.clientWidth) return;
@@ -1238,8 +1227,8 @@ function groupedBars(id, series, opts={}){
     ctx.fillStyle="#5a6b7d"; ctx.fillText(lab,padL+i*bw+2,h-8);
   });
   grid(true);
-  if(opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel||opts.target);
-  if(opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label||opts.target2);
+  if(opts.target) targetLine(ctx,w,padL,padR,Y,opts.target);
+  if(opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2);
 }
 function stackedBars(id, series){
   const cv=$(id); if(!cv||!cv.clientWidth) return;
@@ -1342,7 +1331,7 @@ function drawWeight(){
   const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,
     WT_Y_MAX, WT_Y_MIN, {step:2.5, labelStep:5});
   if (!points.length) {
-    targetLine(ctx,w,padL,padR,Y,WT_GOAL,"175 goal");
+    targetLine(ctx,w,padL,padR,Y,WT_GOAL);
     deltaEl.textContent = "";
     ctx.fillStyle = "#5a6b7d";
     ctx.fillText("No weigh-ins in this range yet.", padL, padT + 20);
@@ -1374,7 +1363,7 @@ function drawWeight(){
   if (points.length <= 40) { ctx.fillStyle = "#0d2a4a";
     points.forEach(d => { ctx.beginPath();
       ctx.arc(X(d.t),clampY(d.v),3,0,7); ctx.fill(); }); }
-  targetLine(ctx,w,padL,padR,Y,WT_GOAL,"175 goal");
+  targetLine(ctx,w,padL,padR,Y,WT_GOAL);
   // X labels: weekdays (Week), thinned dates (Month), months (6M/Year).
   ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
   const dow = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -1569,8 +1558,8 @@ function rngBars(id, res, series, opts={}){
   const {iw,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max,min,
     opts.step ? {step:opts.step, labelStep:opts.labelStep || opts.step} : {});
   if (!has) {
-    if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
-    if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label || opts.target2);
+    if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target);
+    if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2);
     ctx.fillStyle = "#5a6b7d";
     ctx.fillText(opts.empty || "No data in this range yet.", padL, padT + 20); return; }
   const bw = iw / Math.max(pts.length, 1);
@@ -1622,8 +1611,8 @@ function rngBars(id, res, series, opts={}){
   });
   ctx.textAlign = "left";
   grid(true);
-  if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
-  if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label || opts.target2);
+  if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target);
+  if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2);
 }
 function rngLines(id, res, series, opts={}){
   const cv = $(id); if (!cv || !cv.clientWidth) return;
@@ -1808,7 +1797,7 @@ function exBars(id, vals, labels, color, target, targetLabel) {
     }
   });
   grid(true);
-  if (target) targetLine(ctx,w,padL,padR,Y,target,targetLabel);
+  if (target) targetLine(ctx,w,padL,padR,Y,target);
 }
 function drawExercise() {
   const byDay = exByDay();
@@ -1848,6 +1837,8 @@ function drawExercise() {
   const res = rngPoints(sel, entries, ["min"], "sum", weekly ? 7 : 1);
   rngHeader("exWeekChart", fmtAvg(res.overall.min),
     weekly ? "min / week" : "min / day", res.start, res.end);
+  const wl=$("exWeekLegend");
+  if(wl) wl.innerHTML='<span style="color:#0d8a43">■</span> '+(weekly?"Minutes per 7 days &nbsp;┄ Goal: 350 min/week pace":"Minutes per day &nbsp;┄ Goal: 50 min/day")+' &nbsp;▲ = outlier clipped';
   rngBars("exWeekChart", res, [{key:"min",color:"#0d8a43"}],
     {target: weekly ? 350 : 50, capMax: weekly ? 750 : 150,
      targetLabel: weekly ? "350" : "50 min",
@@ -1875,7 +1866,7 @@ function drawSleepScore() {
     rngBars("sleepScoreChart", res, [{key:"score", colorFn: v => scoreColor(v)}],
       {min:0, max:100, step:10, valueLabels:true});
     const ih = h - padT - padB, Y = v => padT + ih - v/100*ih;
-    [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v,null));
+    [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v));
   }
 }
 function renderSleep(rows) {
