@@ -145,7 +145,10 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
  max-height:52dvh;overflow-y:auto}
 #bcStatus{margin:0 0 10px;color:var(--navy);font-size:15px;min-height:20px}
 .mealScanBtn{width:100%;margin-top:8px;background:#e8eff7;color:var(--navy);padding:10px;font-size:15px}
-.bcControls{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+.bcControls{display:grid;grid-template-columns:1fr auto auto auto;gap:8px}
+#bcDiag{margin:8px 0 0;color:#667;font-size:12px;min-height:15px}
+.bcZoom{display:flex;align-items:center;gap:10px;margin-top:8px;color:var(--navy);font-size:14px}
+.bcZoom input{flex:1}
 .bcControls button{padding:13px 14px}
 #bcSnap{font-size:17px}
 .bcFile{display:inline-flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;
@@ -263,7 +266,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v80 scanner-overlay</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v81 scanner-camera</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -401,7 +404,9 @@ canvas.mini{height:180px}
 <div class="bcView"><video id="bcVideo" playsinline muted autoplay></video><canvas id="bcCanvas" hidden></canvas><div class="bcAim" aria-hidden="true"></div></div>
 <div class="bcPanel">
 <p id="bcStatus">Point the camera at a barcode…</p>
-<div class="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
+<div class="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcSwitch" type="button" hidden>🔄 Camera</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
+<div class="bcZoom" id="bcZoomRow" hidden><span>Zoom</span><input id="bcZoom" type="range" aria-label="Camera zoom"></div>
+<p id="bcDiag"></p>
 <div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup" type="button">Look up</button></div>
 <div id="bcResult"></div>
 </div>
@@ -2362,10 +2367,22 @@ function barcodeCheckDigitOk(code) {
     sum += (+d[i]) * w;
   return (10 - (sum % 10)) % 10 === +d[d.length - 1];
 }
+function scoreCameraLabel(label) {
+  const l = String(label || "").toLowerCase();
+  let sc = 0;
+  if (/front|user|selfie|face/.test(l)) sc -= 100;
+  if (/back|rear|environment/.test(l)) sc += 20;
+  if (/ultra|tele|macro|depth|tof|infrared|\bir\b/.test(l)) sc -= 40;
+  if (/main|primary/.test(l)) sc += 10;
+  if (/wide/.test(l) && !/ultra/.test(l)) sc += 5;
+  if (/camera2? 0\b/.test(l)) sc += 8;   // Samsung main rear is usually camera2 0
+  if (/camera2? [1-9]\b/.test(l)) sc -= 4;
+  return sc;
+}
 /* barcode:end */
 let bcStream = null, bcStop = null, bcItem = null, bcMealTarget = "Snacks",
     bcBusy = false, bcDetector = null, bcReader = null, bcTorchOn = false,
-    bcOpen = false;
+    bcOpen = false, bcPaused = false, bcCams = [], bcCamIdx = -1;
 async function barcodeLookup(code) {
   const digits = String(code || "").replace(/\D/g, "");
   const cands = barcodeCandidates(digits);
@@ -2499,7 +2516,7 @@ async function getDetector() {
   return bcDetector || null;
 }
 /* Decode one canvas with native detector and/or ZXing. Returns digits|null. */
-async function decodeCanvas(canvas, both) {
+async function decodeCanvas(canvas, both, errs) {
   const det = await getDetector();
   if (det) {
     try {
@@ -2507,7 +2524,10 @@ async function decodeCanvas(canvas, both) {
       const hit = codes.map(c => String(c.rawValue || "").replace(/\D/g, ""))
         .find(v => barcodeCandidates(v).length);
       if (hit) return hit;
-    } catch (e) { /* try ZXing */ }
+      if (errs && codes.length) errs.push("detector saw " + codes.length +
+        " code(s) but none was a UPC/EAN number");
+    } catch (e) { if (errs) errs.push("BarcodeDetector: " +
+      (e.name || "Error") + " " + (e.message || "")); }
     if (!both) return null;
   }
   try {
@@ -2515,23 +2535,32 @@ async function decodeCanvas(canvas, both) {
     const r = reader.decodeFromCanvas(canvas);
     const v = String(r.getText() || "").replace(/\D/g, "");
     if (barcodeCandidates(v).length) return v;
-  } catch (e) { /* NotFoundException is normal */ }
+    if (errs) errs.push("ZXing read \"" + r.getText() + "\" (not UPC/EAN)");
+  } catch (e) {
+    if (errs && !/NotFound/.test(e.name || ""))
+      errs.push("ZXing: " + (e.name || "Error") + " " + (e.message || ""));
+  }
   return null;
 }
-function drawToCanvas(source, sw, sh, crop) {
-  const canvas = $("bcCanvas"), ctx = canvas.getContext("2d");
+function drawToCanvas(source, sw, sh, crop, maxW) {
+  // Fresh offscreen canvas every time: v80 shared #bcCanvas between the
+  // live loop and Snap, so live frames overwrote the snap mid-decode.
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
   let sx = 0, sy = 0, w = sw, h = sh;
   if (crop) { sx = sw * 0.04; sy = sh * 0.18; w = sw * 0.92; h = sh * 0.64; }
-  const scale = Math.min(1, 1600 / w);
+  const scale = Math.min(1, (maxW || 1600) / w);
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
   ctx.drawImage(source, sx, sy, w, h, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
-async function decodeStill(source, sw, sh) {
-  // Full frame, then center crop, both engines each time.
-  for (const crop of [false, true]) {
-    const hit = await decodeCanvas(drawToCanvas(source, sw, sh, crop), true);
+async function decodeStill(source, sw, sh, errs, onStep) {
+  // Full frame at full res, center crop, then downscaled crop; both engines.
+  const tries = [[false, 4000], [true, 4000], [true, 1600], [false, 1600]];
+  for (let i = 0; i < tries.length; i++) {
+    if (onStep) onStep(i + 1, tries.length);
+    const hit = await decodeCanvas(
+      drawToCanvas(source, sw, sh, tries[i][0], tries[i][1]), true, errs);
     if (hit) return hit;
   }
   return null;
@@ -2539,14 +2568,28 @@ async function decodeStill(source, sw, sh) {
 async function snapBarcode() {
   const video = $("bcVideo"), status = $("bcStatus");
   if (!bcStream || !video.videoWidth) {
-    status.textContent = "Camera isn't running — use Upload photo or type the number.";
+    status.textContent = "Snap failed: camera isn't running (no video " +
+      "frames). Use Upload photo or type the number.";
     return;
   }
-  status.textContent = "Snapped — decoding the photo…";
-  const hit = await decodeStill(video, video.videoWidth, video.videoHeight);
-  if (hit) handleBarcode(hit);
-  else status.textContent = "Couldn't read that snap. Fill the frame with " +
-    "the barcode, hold steady, good light — then Snap again. Or type the number.";
+  bcPaused = true;   // stop live loop touching frames while we decode
+  try {
+    const w = video.videoWidth, h = video.videoHeight;
+    status.textContent = "Snapped " + w + "×" + h + " — decoding…";
+    const errs = [];
+    const hit = await decodeStill(video, w, h, errs, (i, n) => {
+      status.textContent = "Snapped " + w + "×" + h +
+        " — decoding pass " + i + "/" + n + "…"; });
+    if (hit) { handleBarcode(hit); return; }
+    status.textContent = "Snap captured (" + w + "×" + h + ") but no " +
+      "barcode found in the still" +
+      (errs.length ? " (" + [...new Set(errs)].join("; ") + ")" : "") +
+      ". Hold 6–10 inches away, tap the barcode to focus, fill the " +
+      "frame, then Snap again — or type the number.";
+  } catch (e) {
+    status.textContent = "Snap failed: " + (e.name || "Error") + " — " +
+      (e.message || e) + ". Type the number instead.";
+  } finally { bcPaused = false; }
 }
 async function decodePhotoFile(file) {
   const status = $("bcStatus");
@@ -2560,24 +2603,84 @@ async function decodePhotoFile(file) {
       im.src = URL.createObjectURL(file);
     });
     const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
-    const hit = await decodeStill(bmp, w, h);
+    const errs = [];
+    const hit = await decodeStill(bmp, w, h, errs);
     if (hit) handleBarcode(hit);
-    else status.textContent = "Couldn't read a barcode in that photo. " +
-      "Get closer so the bars fill the frame, or type the number.";
+    else status.textContent = "No barcode found in that photo (" + w +
+      "×" + h + ")" + (errs.length ? " (" + [...new Set(errs)].join("; ") +
+      ")" : "") + ". Get the bars filling the frame, or type the number.";
   } catch (e) {
     status.textContent = "Couldn't open that photo (" + e.message +
       ") — type the barcode number instead.";
   }
 }
+async function bcEnumerate() {
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    bcCams = devs.filter(d => d.kind === "videoinput")
+      .map(d => ({id: d.deviceId, label: d.label || "camera",
+                  score: scoreCameraLabel(d.label)}))
+      .sort((a, b) => b.score - a.score);
+  } catch (e) { bcCams = []; }
+  return bcCams;
+}
+async function bcOpenCamera(deviceId) {
+  const video = $("bcVideo"), status = $("bcStatus");
+  if (bcStream) { bcStream.getTracks().forEach(t => t.stop()); bcStream = null; }
+  const base = {width: {ideal: 1920}, height: {ideal: 1080},
+                frameRate: {ideal: 30}};
+  const tries = deviceId
+    ? [{video: {...base, deviceId: {exact: deviceId}}, audio: false},
+       {video: {deviceId: {exact: deviceId}}, audio: false}]
+    : [{video: {...base, facingMode: {ideal: "environment"}}, audio: false},
+       {video: {facingMode: "environment"}, audio: false},
+       {video: true, audio: false}];
+  let lastErr = null;
+  for (const c of tries) {
+    try { bcStream = await navigator.mediaDevices.getUserMedia(c); break; }
+    catch (e) { lastErr = e; }
+  }
+  if (!bcStream) throw lastErr || new Error("no camera");
+  video.srcObject = bcStream;
+  await video.play().catch(() => {});
+  const track = bcStream.getVideoTracks()[0];
+  const caps = track.getCapabilities ? track.getCapabilities() : {};
+  const adv = [];
+  if (caps.focusMode && caps.focusMode.includes("continuous"))
+    adv.push({focusMode: "continuous"});
+  if (caps.exposureMode && caps.exposureMode.includes("continuous"))
+    adv.push({exposureMode: "continuous"});
+  if (adv.length) await track.applyConstraints({advanced: adv}).catch(() => {});
+  $("bcTorch").hidden = !caps.torch; bcTorchOn = false;
+  // Zoom slider (zooming in lets you hold farther back = in focus range)
+  const zr = $("bcZoomRow"), z = $("bcZoom");
+  if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+    zr.hidden = false;
+    z.min = caps.zoom.min; z.max = caps.zoom.max;
+    z.step = caps.zoom.step || 0.1;
+    const cur = track.getSettings ? track.getSettings().zoom : null;
+    z.value = cur || Math.max(caps.zoom.min, 1);
+  } else zr.hidden = true;
+  const det = await getDetector();
+  const set = track.getSettings ? track.getSettings() : {};
+  $("bcDiag").textContent = (track.label || "camera") + " · " +
+    (set.width || video.videoWidth || "?") + "×" +
+    (set.height || video.videoHeight || "?") + " · " +
+    (det ? "BarcodeDetector" : "ZXing") +
+    (caps.focusMode ? " · focus " + caps.focusMode.join("/") : " · no focus control") +
+    (caps.zoom ? " · zoom " + caps.zoom.min + "–" + caps.zoom.max : "");
+  return track;
+}
 async function startBarcode(meal) {
   bcMealTarget = meal || bcMealTarget || "Snacks";
   stopCamera();
-  bcOpen = true;
+  bcOpen = true; bcPaused = false;
   const video = $("bcVideo"), status = $("bcStatus");
   $("bcOverlay").hidden = false;
   document.body.classList.add("bcOpen");
   $("bcResult").innerHTML = "";
   $("bcManual").value = "";
+  $("bcDiag").textContent = "";
   const cv = $("bcCanvas"); cv.hidden = true; cv.classList.remove("frozen");
   video.style.visibility = "";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -2585,45 +2688,43 @@ async function startBarcode(meal) {
     return;
   }
   status.textContent = "Starting camera…";
-  const tries = [
-    {video: {facingMode: {ideal: "environment"},
-             width: {ideal: 1920}, height: {ideal: 1080},
-             frameRate: {ideal: 30}}, audio: false},
-    {video: {facingMode: "environment"}, audio: false},
-    {video: true, audio: false}];
-  let lastErr = null;
-  for (const c of tries) {
-    try { bcStream = await navigator.mediaDevices.getUserMedia(c); break; }
-    catch (e) { lastErr = e; }
+  let track;
+  try { track = await bcOpenCamera(localStorage.getItem("dgf_bc_cam") || null); }
+  catch (e) {
+    // Saved camera may be gone; retry with default rear camera.
+    try { localStorage.removeItem("dgf_bc_cam"); track = await bcOpenCamera(null); }
+    catch (e2) {
+      status.textContent = "Camera failed (" + (e2.name || "Error") + ": " +
+        (e2.message || "") + ") — Upload photo or type the number instead.";
+      return;
+    }
   }
-  if (!bcStream) {
-    status.textContent = "Camera permission denied — Upload photo or type the number instead.";
-    return;
+  // Labels only appear after permission. facingMode:"environment" alone
+  // often lands on the ultra-wide (terrible close focus) — if a better
+  // rear camera exists, switch to it once.
+  await bcEnumerate();
+  const rear = bcCams.filter(c => c.score > -50);
+  $("bcSwitch").hidden = rear.length < 2;
+  const curId = track.getSettings ? track.getSettings().deviceId : null;
+  bcCamIdx = bcCams.findIndex(c => c.id === curId);
+  if (rear.length && bcCams[0].id !== curId &&
+      scoreCameraLabel(track.label) < bcCams[0].score &&
+      !localStorage.getItem("dgf_bc_cam")) {
+    try {
+      track = await bcOpenCamera(bcCams[0].id);
+      bcCamIdx = 0;
+    } catch (e) { /* keep working camera */ }
   }
-  video.srcObject = bcStream;
-  await video.play().catch(() => {});
-  const track = bcStream.getVideoTracks()[0];
-  try {
-    const caps = track.getCapabilities ? track.getCapabilities() : {};
-    const adv = [];
-    if (caps.focusMode && caps.focusMode.includes("continuous"))
-      adv.push({focusMode: "continuous"});
-    if (caps.exposureMode && caps.exposureMode.includes("continuous"))
-      adv.push({exposureMode: "continuous"});
-    if (adv.length) await track.applyConstraints({advanced: adv});
-    if (caps.torch) $("bcTorch").hidden = false;
-  } catch (e) { /* best effort */ }
-  status.textContent = "Aim the barcode inside the frame — it reads " +
-    "and looks up automatically. Snap is the fallback if it can't.";
+  status.textContent = "Hold the barcode 6–10 inches away, inside the " +
+    "frame — it reads and looks up automatically. Tap it to focus. " +
+    "Snap is the fallback if auto can't.";
   let alive = true, last = 0, frame = 0;
   bcStop = () => { alive = false; };
   const loop = async ts => {
-    if (!alive || !bcOpen || !bcStream) return;
-    if (!bcBusy && ts - last > 140 && video.videoWidth) {
+    if (!alive || !bcOpen) return;
+    if (bcStream && !bcBusy && !bcPaused && ts - last > 140 && video.videoWidth) {
       last = ts; bcBusy = true; frame++;
       try {
-        // Alternate full frame / center crop; native engine live,
-        // ZXing only when there's no native detector.
         const canvas = drawToCanvas(video, video.videoWidth,
           video.videoHeight, frame % 2 === 0);
         const hit = await decodeCanvas(canvas, false);
@@ -2634,6 +2735,24 @@ async function startBarcode(meal) {
     if (alive) requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+async function bcSwitchCamera() {
+  const rear = bcCams.filter(c => c.score > -50);
+  if (rear.length < 2) return;
+  const cur = bcCams[bcCamIdx];
+  let i = rear.findIndex(c => cur && c.id === cur.id);
+  const next = rear[(i + 1) % rear.length];
+  $("bcStatus").textContent = "Switching camera…";
+  try {
+    await bcOpenCamera(next.id);
+    bcCamIdx = bcCams.findIndex(c => c.id === next.id);
+    localStorage.setItem("dgf_bc_cam", next.id);
+    $("bcStatus").textContent = "Camera: " + next.label +
+      ". Hold the barcode 6–10 inches away — tap it to focus.";
+  } catch (e) {
+    $("bcStatus").textContent = "Couldn't switch camera (" +
+      (e.name || "Error") + ") — type the number or Snap.";
+  }
 }
 function initBarcode() {
   const close = $("bcClose");
@@ -2647,6 +2766,35 @@ function initBarcode() {
   }, {passive:false});
   const snap = $("bcSnap");
   if (snap) snap.onclick = () => snapBarcode();
+  const sw = $("bcSwitch");
+  if (sw) sw.onclick = () => bcSwitchCamera();
+  const zoom = $("bcZoom");
+  if (zoom) zoom.oninput = async () => {
+    const track = bcStream && bcStream.getVideoTracks()[0];
+    if (!track) return;
+    try { await track.applyConstraints(
+      {advanced: [{zoom: parseFloat(zoom.value)}]}); } catch (e) {}
+  };
+  const vid = $("bcVideo");
+  if (vid) vid.onclick = async e => {
+    const track = bcStream && bcStream.getVideoTracks()[0];
+    if (!track || !track.getCapabilities) return;
+    const caps = track.getCapabilities();
+    const r = vid.getBoundingClientRect();
+    const pt = {x: (e.clientX - r.left) / r.width,
+                y: (e.clientY - r.top) / r.height};
+    const adv = [];
+    if (caps.pointsOfInterest) adv.push({pointsOfInterest: [pt]});
+    if (caps.focusMode && caps.focusMode.includes("single-shot"))
+      adv.push({focusMode: "single-shot"});
+    else if (caps.focusMode && caps.focusMode.includes("continuous"))
+      adv.push({focusMode: "continuous"});
+    if (!adv.length) return;
+    $("bcStatus").textContent = "Focusing there… hold 6–10 inches away.";
+    try { await track.applyConstraints({advanced: adv}); }
+    catch (err) { $("bcStatus").textContent =
+      "Tap-to-focus not supported on this camera — hold 6–10 inches away."; }
+  };
   const torch = $("bcTorch");
   if (torch) torch.onclick = async () => {
     const track = bcStream && bcStream.getVideoTracks()[0];
