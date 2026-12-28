@@ -179,6 +179,13 @@ nav#tabs button{transition:color .25s ease,box-shadow .25s ease}
 .sleepTile .t,.heartTile .t{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.8px;font-size:12px;color:var(--navy);margin-top:8px;text-align:center;white-space:nowrap}
 .sleepTile .d,.heartTile .d{font-size:12px;color:var(--mut);margin-top:3px;text-align:center;white-space:nowrap}
 canvas.mini{height:180px}
+.rngTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#e8eef5;border-radius:11px;padding:3px;margin:2px 0 12px}
+.rngTabs button{border:0;background:transparent;border-radius:8px;padding:7px 2px;font-family:Archivo,sans-serif;font-weight:700;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.rngTabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(13,42,74,.18)}
+.rngAvgLbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--mut);text-transform:uppercase}
+.rngAvg{font-family:Archivo,sans-serif;font-weight:900;font-size:34px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
+.rngAvg small{font-size:15px;font-weight:700;color:var(--mut)}
+.rngRange{font-size:13px;color:var(--mut);margin-bottom:6px}
 .wtTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#e8eef5;border-radius:11px;padding:3px;margin:2px 0 12px}
 .wtTabs button{border:0;background:transparent;border-radius:8px;padding:7px 2px;font-family:Archivo,sans-serif;font-weight:700;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
 .wtTabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(13,42,74,.18)}
@@ -203,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v66 weight-tabs</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v67 chart-tabs</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -261,7 +268,7 @@ canvas.mini{height:180px}
 
 <section class="tab" id="tab-charts">
 <div class="kpiTiles" id="kpis"></div>
-<div class="card"><h2>Weight</h2>
+<div class="card"><h2 id="wtTitle">Weight</h2>
 <div class="wtTabs" role="tablist" aria-label="Weight range">
 <button type="button" data-wt="week">Week</button><button type="button" data-wt="month">Month</button><button type="button" data-wt="6m">6 Months</button><button type="button" data-wt="year">Year</button>
 </div>
@@ -269,45 +276,42 @@ canvas.mini{height:180px}
 <div class="wtAvg"><span id="wtAvgVal">—</span> <small>lbs</small></div>
 <div class="wtRange" id="wtRangeLbl"></div>
 <canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p></div>
-<div class="card"><h2>Calories in vs Net — last 10 days</h2><canvas id="calChart"></canvas>
+<div class="card"><h2>Calories in vs Net</h2><div class="rngTabs" data-chart="calChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="calChartAvg">—</span> <small id="calChartAvgUnit"></small></div><div class="rngRange" id="calChartRange"></div><canvas id="calChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ 1,950 target</p></div>
-<div class="card"><h2>Macros (g) — last 10 days</h2><canvas id="macroChart"></canvas>
+<div class="card"><h2>Macros (g)</h2><div class="rngTabs" data-chart="macroChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="macroChartAvg">—</span> <small id="macroChartAvgUnit"></small></div><div class="rngRange" id="macroChartRange"></div><canvas id="macroChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Protein &nbsp;<span style="color:#f5a623">■</span> Carbs &nbsp;<span style="color:#0d8a43">■</span> Fat</p></div>
-<div class="card"><h2>Protein (g) — last 10 days</h2><canvas id="proteinChart"></canvas>
+<div class="card"><h2>Protein (g)</h2><div class="rngTabs" data-chart="proteinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="proteinChartAvg">—</span> <small id="proteinChartAvgUnit"></small></div><div class="rngRange" id="proteinChartRange"></div><canvas id="proteinChart"></canvas>
 <p class="mut">┄ 135g target</p></div>
-<div class="card"><h2>Caffeine (mg) — last 10 days</h2><canvas id="caffChart"></canvas>
+<div class="card"><h2>Caffeine (mg)</h2><div class="rngTabs" data-chart="caffChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="caffChartAvg">—</span> <small id="caffChartAvgUnit"></small></div><div class="rngRange" id="caffChartRange"></div><canvas id="caffChart"></canvas>
 <p class="mut">┄ 100mg limit</p></div>
-<div class="card"><h2>Exercise — last 10 days</h2><canvas id="exChart"></canvas>
+<div class="card"><h2>Exercise</h2><div class="rngTabs" data-chart="exChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exChartAvg">—</span> <small id="exChartAvgUnit"></small></div><div class="rngRange" id="exChartRange"></div><canvas id="exChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Minutes &nbsp;<span style="color:#f5a623">■</span> Calories (scaled)</p></div>
-<div class="card"><h2>Fiber vs Sugar (g) — last 10 days</h2><canvas id="fiberChart"></canvas>
+<div class="card"><h2>Fiber vs Sugar (g)</h2><div class="rngTabs" data-chart="fiberChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="fiberChartAvg">—</span> <small id="fiberChartAvgUnit"></small></div><div class="rngRange" id="fiberChartRange"></div><canvas id="fiberChart"></canvas>
 <p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ 38g fiber / 50g sugar</p></div>
 </section>
 
 <section class="tab" id="tab-exercise">
 <div class="heartTiles exTiles" id="exSummary"></div>
-<div class="card"><h2 class="centerH">Calories burned — last 14 days</h2><canvas id="exCalChart"></canvas>
+<div class="card"><h2 class="centerH">Calories burned</h2><div class="rngTabs" data-chart="exCalChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exCalChartAvg">—</span> <small id="exCalChartAvgUnit"></small></div><div class="rngRange" id="exCalChartRange"></div><canvas id="exCalChart"></canvas>
 <p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target</p></div>
-<div class="card"><h2 class="centerH">Minutes — last 14 days</h2><canvas id="exMinChart"></canvas>
+<div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
 <p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target</p></div>
-<div class="card"><h2 class="centerH">Weekly minutes — last 6 weeks</h2><canvas id="exWeekChart" class="mini"></canvas>
+<div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
 <p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace</p></div>
 <div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
 </section>
 
 <section class="tab" id="tab-sleep">
 <div class="card" id="sleepScoreCard"></div>
-<div class="card" style="padding:14px 16px 10px"><h2 class="centerH" style="margin-bottom:6px">Sleep Score — last 10 nights</h2>
-<canvas id="sleepScoreChart" class="mini"></canvas></div>
+<div class="card" style="padding:14px 16px 10px"><h2 class="centerH" style="margin-bottom:6px">Sleep Score</h2><div class="rngTabs" data-chart="sleepScoreChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="sleepScoreChartAvg">—</span> <small id="sleepScoreChartAvgUnit"></small></div><div class="rngRange" id="sleepScoreChartRange"></div><canvas id="sleepScoreChart" class="mini"></canvas></div>
 <div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
 </section>
 
 <section class="tab" id="tab-heart">
 <div class="heartTiles" id="heartHeroes"></div>
-<div class="card"><h2>Sleep &amp; resting heart rate — last 30 days</h2>
-<canvas id="heartRestChart"></canvas>
+<div class="card"><h2>Sleep &amp; resting heart rate</h2><div class="rngTabs" data-chart="heartRestChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartRestChartAvg">—</span> <small id="heartRestChartAvgUnit"></small></div><div class="rngRange" id="heartRestChartRange"></div><canvas id="heartRestChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Sleep avg HR &nbsp;<span style="color:#0d8a43">■</span> Resting HR &nbsp;(bpm)</p></div>
-<div class="card"><h2>Exercise heart rate — last 30 days</h2>
-<canvas id="heartExChart"></canvas>
+<div class="card"><h2>Exercise heart rate</h2><div class="rngTabs" data-chart="heartExChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartExChartAvg">—</span> <small id="heartExChartAvgUnit"></small></div><div class="rngRange" id="heartExChartRange"></div><canvas id="heartExChart"></canvas>
 <p class="mut"><span style="color:#c0392b">■</span> Exercise avg HR &nbsp;<span style="color:#f5a623">■</span> Exercise max HR &nbsp;(bpm)</p></div>
 <div class="card"><h2>Recent days</h2><div id="heartList"></div>
 <p class="mut">CASE to fill resting/walking from Apple Health.</p></div>
@@ -1311,6 +1315,10 @@ function drawWeight(){
       drawWeight(); };
   });
   const {start, end, points, avg} = weightSeries(wtSel, dailyRows);
+  const latestWt = (dailyRows || []).map(r => ({t: wtParseDate(r && r[0]), v: num(r && r[1])}))
+    .filter(d => d.t !== null && d.v > 0).sort((a,b) => b.t - a.t)[0];
+  $("wtTitle").textContent = latestWt ?
+    "Weight — " + latestWt.v.toFixed(1) + " lbs" : "Weight";
   $("wtAvgVal").textContent = avg === null ? "—" : avg.toFixed(1);
   $("wtRangeLbl").textContent = wtRangeLabel(start, end);
   const cv = $("wtChart"), deltaEl = $("wtChartDelta");
@@ -1377,35 +1385,220 @@ function drawWeight(){
     ctx.fillText(lab, x, h - 8); });
   ctx.textAlign = "left";
 }
+
+/* rng-pure-start: generic Week/Month/6M/Year chart engine (unit-tested) */
+const RNG_RANGES = {week:{days:7,bucket:1}, month:{days:30,bucket:1},
+  "6m":{days:182,bucket:7}, year:{days:365,bucket:7}};
+function rngSel(id, dflt){
+  try { const v = localStorage.getItem("dgf_range_" + id);
+    if (RNG_RANGES[v]) return v; } catch(e) {}
+  return dflt || "month";
+}
+function rngWindow(sel, now){
+  const cfg = RNG_RANGES[sel] || RNG_RANGES.month;
+  const end = wtParseDate(now || new Date());
+  return {cfg, end, start: end - (cfg.days - 1) * 864e5};
+}
+/* entries: [{t, vals:{key:number|null}, logged:bool}]
+   agg: "loggedAvg" avg over logged entries, "allAvg" avg over all days in
+   bucket (missing = 0), "sum" bucket total, "presentAvg" avg of non-null. */
+function rngPoints(sel, entries, keys, agg, bucketOverride, now){
+  const {cfg, start, end} = rngWindow(sel, now);
+  const bucket = bucketOverride || cfg.bucket;
+  const inWin = (entries || []).filter(e => e.t >= start && e.t <= end);
+  const byDay = new Map(inWin.map(e => [e.t, e]));
+  const points = [];
+  for (let b = start; b <= end; b += bucket * 864e5) {
+    const days = Math.min(bucket, Math.round((end - b) / 864e5) + 1);
+    const vals = {}, counts = {};
+    keys.forEach(k => {
+      let sum = 0, n = 0;
+      for (let i = 0; i < days; i++) {
+        const e = byDay.get(b + i * 864e5);
+        const v = e ? e.vals[k] : null;
+        if (agg === "loggedAvg") { if (e && e.logged && v !== null && v !== undefined) { sum += v; n++; } }
+        else if (agg === "presentAvg") { if (v !== null && v !== undefined) { sum += v; n++; } }
+        else { sum += (v || 0); n++; }
+      }
+      counts[k] = n;
+      vals[k] = agg === "sum" ? sum :
+        agg === "allAvg" ? sum / days :
+        n ? sum / n : null;
+    });
+    points.push({t: b + (days - 1) * 864e5 / 2, vals, counts});
+  }
+  const overall = {};
+  keys.forEach(k => {
+    let sum = 0, n = 0;
+    inWin.forEach(e => { const v = e.vals[k];
+      if (agg === "loggedAvg") { if (e.logged && v !== null && v !== undefined) { sum += v; n++; } }
+      else if (agg === "presentAvg") { if (v !== null && v !== undefined) { sum += v; n++; } }
+      else if (v !== null && v !== undefined) { sum += v; n++; } });
+    overall[k] = agg === "allAvg" ? sum / cfg.days :
+      agg === "sum" ? (points.length ? sum / points.length : null) :
+      n ? sum / n : null;
+    overall[k + "N"] = n;
+  });
+  return {sel, start, end, points, overall, bucket};
+}
+function rngLabel(t, sel){
+  const d = new Date(t), mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul",
+    "Aug","Sep","Oct","Nov","Dec"];
+  if (sel === "week") return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()];
+  if (sel === "month") return mon[d.getUTCMonth()] + " " + d.getUTCDate();
+  return mon[d.getUTCMonth()];
+}
+/* rng-pure-end */
+function rngTabs(id, dflt, redraw){
+  const sel = rngSel(id, dflt);
+  document.querySelectorAll(`.rngTabs[data-chart="${id}"] button`).forEach(b => {
+    b.classList.toggle("active", b.dataset.rng === sel);
+    b.setAttribute("aria-selected", b.dataset.rng === sel ? "true" : "false");
+    b.onclick = () => { try { localStorage.setItem("dgf_range_" + id, b.dataset.rng); } catch(e) {} redraw(); };
+  });
+  return sel;
+}
+function rngHeader(id, avgText, unit, start, end){
+  const a = $(id + "Avg"), u = $(id + "AvgUnit"), r = $(id + "Range");
+  if (a) a.textContent = avgText;
+  if (u) u.textContent = unit || "";
+  if (r) r.textContent = wtRangeLabel(start, end);
+}
+const fmtAvg = (v, dec=0) => v === null || v === undefined || isNaN(v) ? "—" :
+  Number(v).toLocaleString(undefined, {minimumFractionDigits:dec, maximumFractionDigits:dec});
+function rngBars(id, res, series, opts={}){
+  const cv = $(id); if (!cv || !cv.clientWidth) return;
+  const h = cv.classList.contains("mini") ? 180 : 220;
+  const {ctx,w,padL,padB,padT,padR} = setupCanvas(cv, h);
+  const pts = res.points;
+  const totals = pts.map(p => opts.stacked ?
+    series.reduce((t,sr) => t + (p.vals[sr.key] || 0), 0) :
+    Math.max(...series.map(sr => p.vals[sr.key] ?? -Infinity), 0));
+  const has = pts.some(p => series.some(sr => p.vals[sr.key] !== null && p.vals[sr.key] !== undefined));
+  const min = opts.min ?? Math.min(0, ...pts.flatMap(p => series.map(sr => p.vals[sr.key] ?? 0)));
+  const max = opts.max ?? Math.max(opts.target || 0, opts.target2 || 0, ...totals, 1) * 1.12;
+  const {iw,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max,min,
+    opts.step ? {step:opts.step, labelStep:opts.labelStep || opts.step} : {});
+  if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
+  if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label || opts.target2);
+  if (!has) { ctx.fillStyle = "#5a6b7d";
+    ctx.fillText(opts.empty || "No data in this range yet.", padL, padT + 20); return; }
+  const bw = iw / Math.max(pts.length, 1);
+  pts.forEach((p,i) => {
+    const gw = bw * 0.78, sw = opts.stacked ? gw : gw / series.length;
+    let base = Math.max(min, 0);
+    series.forEach((sr,j) => {
+      const v = p.vals[sr.key]; if (v === null || v === undefined) return;
+      const vc = Math.max(min, Math.min(max, v));
+      ctx.fillStyle = sr.colorFn ? sr.colorFn(v) : sr.color;
+      if (opts.stacked) {
+        ctx.fillRect(padL + i*bw + (bw-gw)/2, Y(base + vc), Math.max(sw-2,1), Math.abs(Y(base) - Y(base + vc)));
+        base += vc;
+      } else {
+        const y0 = Y(Math.max(min, Math.min(max, 0)));
+        ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Math.min(Y(vc), y0),
+          Math.max(sw-2,1), Math.abs(y0 - Y(vc)));
+      }
+    });
+    if (opts.valueLabels && pts.length <= 31 && totals[i] > 0) {
+      ctx.fillStyle = "#0d2a4a"; ctx.textAlign = "center";
+      ctx.fillText(Math.round(totals[i]).toLocaleString(), padL + i*bw + bw/2, Y(Math.min(max, totals[i])) - 4);
+      ctx.textAlign = "left";
+    }
+  });
+  // X labels thinned, anchored so the latest shows.
+  ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
+  const step = res.sel === "week" ? 1 :
+    res.sel === "month" ? Math.max(1, Math.ceil(pts.length / 5)) :
+    res.sel === "year" ? 8 : 4;
+  let lastLab = "";
+  pts.forEach((p,i) => {
+    const lab = rngLabel(p.t, res.sel);
+    const show = res.sel === "week" || i === pts.length - 1 ||
+      ((pts.length - 1 - i) % step === 0 && lab !== lastLab);
+    if (show) { lastLab = lab;
+      ctx.fillText(lab, Math.max(padL + 14, Math.min(w - padR - 14, padL + i*bw + bw/2)), h - 8); }
+  });
+  ctx.textAlign = "left";
+  grid(true);
+}
+function rngLines(id, res, series, opts={}){
+  const cv = $(id); if (!cv || !cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
+  const pts = res.points;
+  const vals = pts.flatMap(p => series.map(sr => p.vals[sr.key]).filter(v => v !== null && v !== undefined));
+  if (!vals.length) { ctx.fillText(opts.empty || "No data in this range yet.", padL, padT + 20); return; }
+  let min = opts.min ?? Math.floor((Math.min(...vals) - 5) / 5) * 5;
+  let max = opts.max ?? Math.ceil((Math.max(...vals) + 5) / 5) * 5;
+  if (max - min < 20) { min -= 5; max += 5; }
+  const {iw,Y} = axes(ctx,w,h,padL,padB,padT,padR,max,min,{step:opts.step || 5});
+  const X = i => pts.length < 2 ? padL + iw/2 : padL + i/(pts.length-1)*iw;
+  series.forEach(sr => {
+    ctx.strokeStyle = sr.color; ctx.lineWidth = 2.5; ctx.beginPath();
+    let pen = false;
+    pts.forEach((p,i) => { const v = p.vals[sr.key];
+      if (v === null || v === undefined) { pen = false; return; }
+      pen ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); pen = true; });
+    ctx.stroke(); ctx.lineWidth = 1;
+    if (pts.length <= 40) { ctx.fillStyle = sr.color;
+      pts.forEach((p,i) => { const v = p.vals[sr.key];
+        if (v === null || v === undefined) return;
+        ctx.beginPath(); ctx.arc(X(i), Y(v), 3, 0, 7); ctx.fill(); }); }
+  });
+  ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
+  const step = res.sel === "week" ? 1 : res.sel === "month" ? 6 : res.sel === "year" ? 8 : 4;
+  let lastLab = "";
+  pts.forEach((p,i) => { const lab = rngLabel(p.t, res.sel);
+    if (res.sel === "week" || i === pts.length - 1 ||
+        ((pts.length - 1 - i) % step === 0 && lab !== lastLab)) {
+      lastLab = lab;
+      ctx.fillText(lab, Math.max(padL + 14, Math.min(w - padR - 14, X(i))), h - 8); } });
+  ctx.textAlign = "left";
+}
+function dailyEntries(){
+  // Daily Summary: A date B wt C sleep D steps E cal F protein G carbs H fat
+  // I fiber J sugar K sodium L caffeine M first N exMin O mi P exCal Q net
+  return (dailyRows || []).map(r => ({t: wtParseDate(r && r[0]),
+    logged: num(r && r[4]) > 0,
+    vals: {cal:num(r[4]), protein:num(r[5]), carbs:num(r[6]), fat:num(r[7]),
+      fiber:num(r[8]), sugar:num(r[9]), caff:num(r[11]),
+      exMin:num(r[13]), exCal:num(r[15]), net:num(r[16])}}))
+    .filter(e => e.t !== null);
+}
 function drawCharts(){
-  const col=k=>helperRows.map(r=>num(r[k]));
-  // helper: AC date0 AD cal1 AE net2 AF protein3 AG carbs4 AH fat5 AI caffeine6
-  // AJ headache7 (never charted) AK weight8 AL exMin9 AM exCal10 AN sleep11
-  groupedBars("calChart",[
-    {values:col(1),color:"#1f6fd6"},{values:col(2),color:"#0d2a4a"}],
-    {target:1950,targetLabel:"1,950"});
-  stackedBars("macroChart",[
-    {values:col(3),color:"#1f6fd6"},{values:col(4),color:"#f5a623"},
-    {values:col(5),color:"#0d8a43"}]);
-  groupedBars("proteinChart",[{values:col(3),color:"#1f6fd6"}],
-    {target:135,targetLabel:"135g"});
-  groupedBars("caffChart",[{values:col(6),color:"#7b4fa6"}],
-    {target:100,targetLabel:"100mg"});
-  const exCal=col(10), exMax=Math.max(...exCal,1), minMax=Math.max(...col(9),50);
-  groupedBars("exChart",[
-    {values:col(9),color:"#1f6fd6"},
-    {values:exCal.map(v=>v/exMax*minMax),color:"#f5a623"}],
-    {target:50,targetLabel:"50 min"});
-  // Fiber/sugar from Daily Summary I,J matched to helper dates
-  const byDate={};
-  dailyRows.forEach(r=>{if(r[0])byDate[String(r[0])]=r;});
-  const fs=helperRows.map(r=>{
-    const d=new Date(r[0]); const key=isNaN(d)?"":d.toISOString().slice(0,10);
-    const row=byDate[key]||[]; return [num(row[8]),num(row[9])];});
-  groupedBars("fiberChart",[
-    {values:fs.map(x=>x[0]),color:"#0d8a43"},
-    {values:fs.map(x=>x[1]),color:"#c0392b"}],
-    {target:38,targetLabel:"38g",target2:50,target2Label:"50g"});
+  const entries = dailyEntries();
+  const chart = (id, keys, series, opts, avgKey, unit, dec=0) => {
+    const sel = rngTabs(id, "month", drawCharts);
+    const res = rngPoints(sel, entries, keys, "loggedAvg");
+    rngHeader(id, fmtAvg(res.overall[avgKey], dec), unit, res.start, res.end);
+    rngBars(id, res, series, opts);
+  };
+  chart("calChart", ["cal","net"],
+    [{key:"cal",color:"#1f6fd6"},{key:"net",color:"#0d2a4a"}],
+    {target:1950,targetLabel:"1,950"}, "cal", "cal in / logged day");
+  chart("macroChart", ["protein","carbs","fat"],
+    [{key:"protein",color:"#1f6fd6"},{key:"carbs",color:"#f5a623"},
+     {key:"fat",color:"#0d8a43"}], {stacked:true}, "protein", "g protein / logged day");
+  chart("proteinChart", ["protein"], [{key:"protein",color:"#1f6fd6"}],
+    {target:135,targetLabel:"135g"}, "protein", "g / logged day");
+  chart("caffChart", ["caff"], [{key:"caff",color:"#7b4fa6"}],
+    {target:100,targetLabel:"100mg"}, "caff", "mg / logged day");
+  // Exercise min + cal (cal scaled to minutes axis, as before)
+  {
+    const sel = rngTabs("exChart", "month", drawCharts);
+    const res = rngPoints(sel, entries, ["exMin","exCal"], "allAvg");
+    const calMax = Math.max(...res.points.map(p => p.vals.exCal || 0), 1);
+    const minMax = Math.max(...res.points.map(p => p.vals.exMin || 0), 50);
+    res.points.forEach(p => p.vals.exCalScaled = (p.vals.exCal || 0) / calMax * minMax);
+    rngHeader("exChart", fmtAvg(res.overall.exMin), "min / day", res.start, res.end);
+    rngBars("exChart", res,
+      [{key:"exMin",color:"#1f6fd6"},{key:"exCalScaled",color:"#f5a623"}],
+      {target:50,targetLabel:"50 min"});
+  }
+  chart("fiberChart", ["fiber","sugar"],
+    [{key:"fiber",color:"#0d8a43"},{key:"sugar",color:"#c0392b"}],
+    {target:38,targetLabel:"38g",target2:50,target2Label:"50g"},
+    "fiber", "g fiber / logged day");
   drawWeight();
 }
 window.addEventListener("resize", () => {
@@ -1499,46 +1692,56 @@ function exBars(id, vals, labels, color, target, targetLabel) {
   grid(true);
 }
 function drawExercise() {
-  const byDay = exByDay(), today = todayDenver();
-  const days = []; // last 14 days, chronological
-  for (let i = 13; i >= 0; i--) { const k = keyPlusDays(today, -i);
-    days.push({k, ...(byDay[k] || {min:0, cal:0, mi:0})}); }
-  const labels = days.map(d => keyLabel(d.k).replace(" ", "/").replace(/^[A-Za-z]+/, m =>
-    String(["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].indexOf(m)+1)));
-  exBars("exMinChart", days.map(d => d.min), labels, "#1f6fd6", 50, "50 min");
-  exBars("exCalChart", days.map(d => d.cal), labels, "#f5a623", 500, "500 cal");
-  const weeks = [], wlabels = []; // rolling 7-day buckets, oldest first
-  for (let wk = 5; wk >= 0; wk--) {
-    let t = 0;
-    for (let i = wk*7; i < wk*7 + 7; i++)
-      t += (byDay[keyPlusDays(today,-i)] || {}).min || 0;
-    weeks.push(t); wlabels.push(keyLabel(keyPlusDays(today, -(wk*7+6))));
-  }
-  exBars("exWeekChart", weeks, wlabels, "#0d8a43", 350, "350");
+  const byDay = exByDay();
+  const entries = Object.entries(byDay).map(([k,v]) =>
+    ({t: wtParseDate(k), logged:true, vals:{min:v.min, cal:v.cal}}))
+    .filter(e => e.t !== null);
+  const daily = (id, key, color, target, label, unit) => {
+    const sel = rngTabs(id, "month", drawExercise);
+    const res = rngPoints(sel, entries, [key], "allAvg");
+    rngHeader(id, fmtAvg(res.overall[key]), unit, res.start, res.end);
+    rngBars(id, res, [{key, color}], {target, targetLabel:label, valueLabels:true,
+      empty:"No workouts in this range yet."});
+  };
+  daily("exCalChart", "cal", "#f5a623", 500, "500 cal", "cal / day");
+  daily("exMinChart", "min", "#1f6fd6", 50, "50 min", "min / day");
+  // Weekly minutes: Week = daily bars; longer ranges = weekly totals.
+  const sel = rngTabs("exWeekChart", "6m", drawExercise);
+  const weekly = sel !== "week";
+  const res = rngPoints(sel, entries, ["min"], "sum", weekly ? 7 : 1);
+  rngHeader("exWeekChart", fmtAvg(res.overall.min), weekly ? "min / week" : "min / day",
+    res.start, res.end);
+  rngBars("exWeekChart", res, [{key:"min",color:"#0d8a43"}],
+    {target: weekly ? 350 : 50, targetLabel: weekly ? "350" : "50 min",
+     valueLabels:true, empty:"No workouts in this range yet."});
 }
 const scoreQuality = v => v >= 90 ? "Excellent" : v >= 75 ? "Good" : v >= 60 ? "Fair" : "Low";
 const scoreColor = v => v >= 90 ? "#0d8a43" : v >= 75 ? "#1f6fd6" : v >= 60 ? "#f5a623" : "#c0392b";
 function drawSleepScore() {
-  const cv = $("sleepScoreChart"); if (!cv || !cv.clientWidth) return;
-  const scored = sleepRows.filter(r => num(r[19]) > 0).slice(0, 10).reverse();
-  const h = 180;
-  const {ctx,w,padL,padB,padT,padR} = setupCanvas(cv, h);
-  if (!scored.length) { ctx.fillText("No sleep scores yet.", padL, padT + 20); return; }
-  const {iw,ih,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,100,0,{step:10});
-  [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v,null)); // unlabeled thresholds; left axis labels remain
-  const bw = iw / scored.length;
-  scored.forEach((r,i) => {
-    const v = num(r[19]), x = padL + i*bw + 4;
-    ctx.fillStyle = scoreColor(v);
-    ctx.fillRect(x, Y(v), Math.max(bw - 8, 2), Y(0) - Y(v));
-    ctx.fillStyle = "#0d2a4a"; ctx.fillText(String(Math.round(v)), x, Y(v) - 4);
-    ctx.fillStyle = "#5a6b7d"; ctx.fillText(shortDate(r[0]), x, h - 8);
-  });
-  grid(true);
+  const entries = (sleepRows || []).map(r => ({t: wtParseDate(r && r[0]),
+      logged:true, vals:{score: num(r && r[19]) > 0 ? num(r[19]) : null}}))
+    .filter(e => e.t !== null);
+  const sel = rngTabs("sleepScoreChart", "month", drawSleepScore);
+  const res = rngPoints(sel, entries, ["score"], "presentAvg");
+  rngHeader("sleepScoreChart", fmtAvg(res.overall.score), "avg score", res.start, res.end);
+  rngBars("sleepScoreChart", res,
+    [{key:"score", colorFn: v => scoreColor(v)}],
+    {min:0, max:100, step:10, valueLabels:true, empty:"No sleep scores in this range yet."});
+  // Threshold lines at 90/75/60 over the bars.
+  const cv = $("sleepScoreChart");
+  if (cv && cv.clientWidth && res.points.some(p => p.vals.score !== null)) {
+    const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv, 180);
+    // Redraw bars then thresholds (canvas was just painted by rngBars;
+    // repainting is cheap and keeps the lines on top).
+    rngBars("sleepScoreChart", res, [{key:"score", colorFn: v => scoreColor(v)}],
+      {min:0, max:100, step:10, valueLabels:true});
+    const ih = h - padT - padB, Y = v => padT + ih - v/100*ih;
+    [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v,null));
+  }
 }
 function renderSleep(rows) {
   sleepRows = rows;
-  const data = rows.filter(r => r[0] && (r[4] || r[3]));
+  const data = rows.filter(r => r[0] && (r[4] || r[3])).slice(0, 14);
   const scored = rows.filter(r => num(r[19]) > 0); // newest first, col T
   const last = scored[0];
   const ten = scored.slice(0, 10);
@@ -1618,61 +1821,30 @@ function renderHeart(rows) {
     : `<div class="mut">No heart-rate data yet — CASE to fill resting/walking from Apple Health.</div>`;
   if ($("tab-heart").classList.contains("active")) drawHeart();
 }
-function heartLine(id, series) { // series: [{k,color,label}], last 30 scored days
-  const cv = $(id); if (!cv || !cv.clientWidth) return;
-  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
-  // Days (chronological) where at least one series has a value, last 30.
-  const days = heartRows.filter(r => series.some(sr => hrVal(r,sr.k) !== null))
-    .slice(0, 30).reverse();
-  if (!days.length) { ctx.fillText("No data yet — CASE to fill from Apple Health.", padL, padT + 20); return; }
-  const vals = days.flatMap(r => series.map(sr => hrVal(r,sr.k)).filter(v => v !== null));
-  let min = Math.floor((Math.min(...vals) - 5) / 5) * 5;
-  let max = Math.ceil((Math.max(...vals) + 5) / 5) * 5;
-  if (max - min < 20) { min -= 5; max += 5; }
-  const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,max,min,{step:5});
-  const X = i => days.length < 2 ? padL + iw/2 : padL + i/(days.length-1)*iw;
-  series.forEach(sr => {
-    // Line segments break across blank days instead of diving to zero.
-    ctx.strokeStyle = sr.color; ctx.lineWidth = 2.5; ctx.beginPath();
-    let pen = false;
-    days.forEach((r,i) => { const v = hrVal(r,sr.k);
-      if (v === null) { pen = false; return; }
-      pen ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)); pen = true; });
-    ctx.stroke(); ctx.lineWidth = 1;
-    ctx.fillStyle = sr.color;
-    days.forEach((r,i) => { const v = hrVal(r,sr.k); if (v === null) return;
-      ctx.beginPath(); ctx.arc(X(i), Y(v), 3, 0, 7); ctx.fill(); });
-  });
-  ctx.fillStyle = "#5a6b7d";
-  ctx.fillText(shortDate(days[0][0]), padL, h - 8);
-  const last = days[days.length-1];
-  ctx.fillText(shortDate(last[0]), w - padR - 34, h - 8);
-}
-function heartBars(id) { // Exercise avg + max, grouped bars, last 30 scored days
-  const cv = $(id); if (!cv || !cv.clientWidth) return;
-  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
-  const days = heartRows.filter(r => hrVal(r,4) !== null || hrVal(r,5) !== null)
-    .slice(0, 30).reverse();
-  if (!days.length) { ctx.fillText("No exercise heart-rate data yet.", padL, padT + 20); return; }
-  // Fixed 90-190 bpm domain (Gary): gridlines every 5, labels every 10.
-  const {iw,ih,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,190,90,{step:5,labelStep:10});
-  const bw = iw / days.length, gw = bw * 0.78, sw = gw / 2;
-  days.forEach((r,i) => {
-    [[4,"#c0392b"],[5,"#f5a623"]].forEach(([k,color],j) => {
-      const v = hrVal(r,k); if (v === null) return; // blank day: no bar
-      ctx.fillStyle = color;
-      const vc = Math.max(90, Math.min(190, v)); // clamp to domain
-      ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Y(vc), Math.max(sw-2,1), Y(90)-Y(vc));
-    });
-    if (i === 0 || i === days.length-1 || days.length <= 14) {
-      ctx.fillStyle = "#5a6b7d"; ctx.fillText(shortDate(r[0]), padL + i*bw + 2, h - 8);
-    }
-  });
-  grid(true);
-}
 function drawHeart() {
-  heartLine("heartRestChart", [{k:1,color:"#1f6fd6"},{k:2,color:"#0d8a43"}]);
-  heartBars("heartExChart");
+  const entries = (heartRows || []).map(r => ({t: wtParseDate(r && r[0]),
+      logged:true, vals:{sleep:hrVal(r,1), rest:hrVal(r,2),
+        exAvg:hrVal(r,4), exMax:hrVal(r,5)}})).filter(e => e.t !== null);
+  {
+    const sel = rngTabs("heartRestChart", "month", drawHeart);
+    const res = rngPoints(sel, entries, ["sleep","rest"], "presentAvg");
+    rngHeader("heartRestChart", fmtAvg(res.overall.rest), "bpm resting avg",
+      res.start, res.end);
+    rngLines("heartRestChart", res,
+      [{key:"sleep",color:"#1f6fd6"},{key:"rest",color:"#0d8a43"}],
+      {step:5, empty:"No data yet — CASE to fill from Apple Health."});
+  }
+  {
+    const sel = rngTabs("heartExChart", "month", drawHeart);
+    const res = rngPoints(sel, entries, ["exAvg","exMax"], "presentAvg");
+    rngHeader("heartExChart", fmtAvg(res.overall.exAvg), "bpm exercise avg",
+      res.start, res.end);
+    // Fixed 90–190 bpm domain (Gary): gridlines every 5, labels every 10.
+    rngBars("heartExChart", res,
+      [{key:"exAvg",color:"#c0392b"},{key:"exMax",color:"#f5a623"}],
+      {min:90, max:190, step:5, labelStep:10,
+       empty:"No exercise heart-rate data yet."});
+  }
 }
 function renderLibrary(filter="") {
   const f = filter.trim().toLowerCase();
@@ -1749,9 +1921,9 @@ async function load() {
   const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart, log] =
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T500",
-      "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J800",
-      "'Exercise Log'!A2:L80", "Sleep!A2:T15", "Settings!A2:C20",
-      "'Heart Rate'!A2:G62", "'Food Log'!D2:Q80"]);
+      "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:Q1200",
+      "'Exercise Log'!A2:L1500", "Sleep!A2:T800", "Settings!A2:C20",
+      "'Heart Rate'!A2:G800", "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
