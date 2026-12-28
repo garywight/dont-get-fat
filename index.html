@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v70 no-5y</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v71 ex-axis</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -285,7 +285,7 @@ canvas.mini{height:180px}
 <div class="card"><h2>Caffeine (mg)</h2><div class="rngTabs" data-chart="caffChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="caffChartAvg">—</span> <small id="caffChartAvgUnit"></small></div><div class="rngRange" id="caffChartRange"></div><canvas id="caffChart"></canvas>
 <p class="mut">┄ 100mg limit</p></div>
 <div class="card"><h2>Exercise</h2><div class="rngTabs" data-chart="exChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exChartAvg">—</span> <small id="exChartAvgUnit"></small></div><div class="rngRange" id="exChartRange"></div><canvas id="exChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Minutes &nbsp;<span style="color:#f5a623">■</span> Calories (scaled)</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Minutes (0–150, ▲ = over) &nbsp;<span style="color:#f5a623">■</span> Calories (10 cal = 1 min)</p></div>
 <div class="card"><h2>Fiber vs Sugar (g)</h2><div class="rngTabs" data-chart="fiberChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="fiberChartAvg">—</span> <small id="fiberChartAvgUnit"></small></div><div class="rngRange" id="fiberChartRange"></div><canvas id="fiberChart"></canvas>
 <p class="mut"><span style="color:#0d8a43">■</span> Fiber &nbsp;<span style="color:#c0392b">■</span> Sugar &nbsp;┄ 38g fiber / 50g sugar</p></div>
 </section>
@@ -1530,6 +1530,10 @@ function rngBars(id, res, series, opts={}){
         const y0 = Y(Math.max(min, Math.min(max, 0)));
         ctx.fillRect(padL + i*bw + (bw-gw)/2 + j*sw, Math.min(Y(vc), y0),
           Math.max(sw-2,1), Math.abs(y0 - Y(vc)));
+        if (opts.clipMark && v > max) { // value clipped by fixed axis
+          ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+          ctx.fillText("▲", padL + i*bw + (bw-gw)/2 + j*sw + sw/2, Y(max) + 12);
+          ctx.textAlign = "left"; }
       }
     });
     if (opts.valueLabels && pts.length <= 31 && totals[i] > 0) {
@@ -1616,17 +1620,20 @@ function drawCharts(){
     {target:135,targetLabel:"135g"}, "protein", "g / logged day");
   chart("caffChart", ["caff"], [{key:"caff",color:"#7b4fa6"}],
     {target:100,targetLabel:"100mg"}, "caff", "mg / logged day");
-  // Exercise min + cal (cal scaled to minutes axis, as before)
+  // Exercise min + cal: minutes axis fixed 0-150 on every tab so a
+  // 300+ min outlier can't squash the chart; over-150 bars clip at
+  // the top with a ▲ marker. Calories use a fixed scale (10 cal =
+  // 1 min, so the 500 cal target aligns with the 50 min line)
+  // instead of scaling to the range max, which the same outlier
+  // would distort.
   {
     const sel = rngTabs("exChart", "month", drawCharts);
     const res = rngPoints(sel, entries, ["exMin","exCal"], "allAvg");
-    const calMax = Math.max(...res.points.map(p => p.vals.exCal || 0), 1);
-    const minMax = Math.max(...res.points.map(p => p.vals.exMin || 0), 50);
-    res.points.forEach(p => p.vals.exCalScaled = (p.vals.exCal || 0) / calMax * minMax);
+    res.points.forEach(p => p.vals.exCalScaled = (p.vals.exCal || 0) / 10);
     rngHeader("exChart", fmtAvg(res.overall.exMin), "min / day", res.start, res.end);
     rngBars("exChart", res,
       [{key:"exMin",color:"#1f6fd6"},{key:"exCalScaled",color:"#f5a623"}],
-      {target:50,targetLabel:"50 min"});
+      {target:50,targetLabel:"50 min",min:0,max:150,step:25,clipMark:true});
   }
   chart("fiberChart", ["fiber","sugar"],
     [{key:"fiber",color:"#0d8a43"},{key:"sugar",color:"#c0392b"}],
