@@ -122,22 +122,39 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
 .masterRow button{padding:9px 14px;font-size:14px;white-space:nowrap}
 .catGrid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .catGrid button{background:#e8eff7;color:var(--navy);padding:9px 13px;font-size:14px}
-#barcodeCard video{width:100%;border-radius:14px;background:#0d2a4a;aspect-ratio:4/3;object-fit:cover;display:block}
-.bcWrap{position:relative}
-.bcAim{position:absolute;left:7%;right:7%;top:24%;height:52%;border:3px solid rgba(255,255,255,.92);
- border-radius:14px;box-shadow:0 0 0 999px rgba(13,42,74,.28);pointer-events:none}
-.bcAim:after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#e4572e;opacity:.9}
-#bcSnapImg{width:100%;border-radius:14px;display:block}
+/* Barcode scanner: ONE full-screen overlay, ONE video element.
+   Lives outside <main>/#app so Diary re-renders and the tab swipe
+   pager can never duplicate, move, or wipe it. No snap thumbnail:
+   v79 stacked a still <img> under the live video = two viewers. */
+#bcOverlay{position:fixed;inset:0;z-index:200;background:#000;display:flex;
+ flex-direction:column;overscroll-behavior:contain}
+#bcOverlay[hidden]{display:none}
+.bcTop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+ background:var(--navy);color:#fff}
+.bcTop h2{flex:1;margin:0;color:#fff;font-size:17px}
+#bcClose{flex:0 0 auto;background:transparent;border:2px solid #fff;color:#fff;
+ border-radius:10px;padding:8px 14px;font-size:15px}
+.bcView{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
+#bcVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+/* Frozen success frame replaces (never stacks on) the live video */
+#bcCanvas.frozen{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+.bcAim{position:absolute;left:7%;right:7%;top:26%;height:48%;border:3px solid rgba(255,255,255,.95);
+ border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.bcAim:after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#e4572e;opacity:.95}
+.bcPanel{background:#fff;padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+ max-height:52dvh;overflow-y:auto}
+#bcStatus{margin:0 0 10px;color:var(--navy);font-size:15px;min-height:20px}
 .mealScanBtn{width:100%;margin-top:8px;background:#e8eff7;color:var(--navy);padding:10px;font-size:15px}
-.bcControls{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:10px}
-.bcControls button{padding:12px 14px}
+.bcControls{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+.bcControls button{padding:13px 14px}
 #bcSnap{font-size:17px}
 .bcFile{display:inline-flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;
- font-family:Archivo,sans-serif;font-weight:700;border-radius:12px;padding:12px 14px;cursor:pointer}
+ font-family:Archivo,sans-serif;font-weight:700;border-radius:12px;padding:13px 14px;cursor:pointer;font-size:16px}
 @media(max-width:560px){.bcControls{grid-template-columns:1fr auto}.bcControls .bcFile{grid-column:1/-1}}
 .bcRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 .bcRow3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}
 @media(max-width:560px){.bcRow3{grid-template-columns:1fr 1fr}.bcRow3 button{grid-column:1/-1}}
+body.bcOpen{overflow:hidden}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .libTable{table-layout:fixed}
 .libTable td,.libTable th{overflow-wrap:break-word;vertical-align:top}
@@ -246,7 +263,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v79 barcode-fix</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v80 scanner-overlay</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -288,15 +305,6 @@ canvas.mini{height:180px}
 
 <section class="tab" id="tab-diary">
 <div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div></div>
-<div class="card" id="barcodeCard" hidden><h2 id="bcTitle">Barcode reader</h2>
-<div class="bcWrap"><video id="bcVideo" playsinline muted></video><div class="bcAim" aria-hidden="true"></div></div>
-<img id="bcSnapImg" alt="Snapped barcode photo" hidden>
-<canvas id="bcCanvas" hidden></canvas>
-<p class="mut" id="bcStatus">Point the camera at a barcode…</p>
-<div class="bcControls"><button id="bcSnap">📸 Snap photo</button><button id="bcTorch" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
-<div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup">Look up</button></div>
-<div id="bcResult"></div>
-<button id="bcClose" style="background:var(--blue);margin-top:10px">Close scanner</button></div>
 <datalist id="libraryList"></datalist>
 <div id="meals"></div>
 <div class="card" id="calCard">
@@ -388,6 +396,16 @@ canvas.mini{height:180px}
 </section>
 </div>
 </main>
+<div id="bcOverlay" hidden role="dialog" aria-modal="true" aria-label="Scan barcode">
+<div class="bcTop"><h2>Scan barcode</h2><button id="bcClose" type="button">✕ Close</button></div>
+<div class="bcView"><video id="bcVideo" playsinline muted autoplay></video><canvas id="bcCanvas" hidden></canvas><div class="bcAim" aria-hidden="true"></div></div>
+<div class="bcPanel">
+<p id="bcStatus">Point the camera at a barcode…</p>
+<div class="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
+<div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup" type="button">Look up</button></div>
+<div id="bcResult"></div>
+</div>
+</div>
 <script>
 const CONFIG = {
   clientId: "285607087423-56rblo9tv8dcvsnbfjcngo26kcfck02j.apps.googleusercontent.com",
@@ -608,7 +626,8 @@ document.querySelectorAll("nav#tabs button").forEach(b =>
   }
   document.addEventListener("touchstart", e => {
     if (e.touches.length !== 1) { startX = null; return; }
-    if (e.target.closest("input, select, textarea, button, [contenteditable], nav#tabs")) {
+    if (document.body.classList.contains("bcOpen") ||
+        e.target.closest("input, select, textarea, button, [contenteditable], nav#tabs, #bcOverlay")) {
       startX = null; return;
     }
     startX = e.touches[0].clientX; startY = e.touches[0].clientY;
@@ -984,7 +1003,7 @@ function renderDiary(diary) {
         return `<div class="mealAdd"><div class="mealAddWrap"><input class="mealAddFood" data-meal="${meal}" placeholder="Add to ${meal}…" autocomplete="off" value="${esc(d.food||"")}" aria-label="Add food to ${meal}"><div class="foodDrop" data-meal="${meal}" hidden></div></div><input class="mealAddQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" value="${esc(dQty)}" data-meal="${meal}" aria-label="Quantity to add to ${meal}"><select class="mealAddUnit" autocomplete="off" data-meal="${meal}" data-food="${esc(dLib ? dLib[0] : "")}" aria-label="Unit for quantity to add to ${meal}">` +
           unitOptions(dLib).map(o => `<option value="${o.v}"${o.v===dUnit?" selected":""}>${esc(o.label)}</option>`).join("") +
           `</select><button class="mealAddBtn" data-meal="${meal}" aria-label="Add food to ${meal}">+</button><div class="mealAddHint" data-meal="${meal}"></div></div>`; })() +
-      `<button class="mealScanBtn" data-meal="${meal}">▦ Scan barcode for ${meal}</button>` +
+      `<button class="mealScanBtn" data-meal="${meal}">▦ Scan barcode</button>` +
       `<div class="qtyStatus" id="qtyStatus-${meal}"></div></div>`;
   }).join("");
   const saveQty = async inp => {
@@ -2311,7 +2330,11 @@ function initMasterLibrary() {
   };
 }
 
-/* Barcode reader (v79 rewrite). Per-meal scan buttons target that meal.
+/* Barcode reader (v80 overlay). Per-meal scan buttons target that meal
+   silently — button/title just say "Scan barcode". ONE full-screen
+   overlay outside <main> with ONE <video>; no snap thumbnail (v79
+   stacked a still image under the live feed = two glitchy viewers),
+   and Diary re-renders / tab swipe cannot touch it.
    Live decode: BarcodeDetector (Chrome/Android) on a center-cropped
    canvas, one detection at a time (v78 fired overlapping detect() calls
    on a low-res default stream — frames piled up and nothing read).
@@ -2341,7 +2364,8 @@ function barcodeCheckDigitOk(code) {
 }
 /* barcode:end */
 let bcStream = null, bcStop = null, bcItem = null, bcMealTarget = "Snacks",
-    bcBusy = false, bcDetector = null, bcReader = null, bcTorchOn = false;
+    bcBusy = false, bcDetector = null, bcReader = null, bcTorchOn = false,
+    bcOpen = false;
 async function barcodeLookup(code) {
   const digits = String(code || "").replace(/\D/g, "");
   const cands = barcodeCandidates(digits);
@@ -2400,11 +2424,24 @@ function showBarcodeResult(item) {
     } catch (e) { $("bcDone").textContent = "Add failed: " + e.message; }
   };
 }
+function freezeFrame() {
+  // Auto-read success: freeze the exact frame that read, in place of
+  // (never stacked on) the live video, then look it up automatically.
+  // Snap is only the fallback when auto-read can't get it.
+  const video = $("bcVideo"), canvas = $("bcCanvas");
+  if (bcStream && video.videoWidth) {
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    canvas.hidden = false; canvas.classList.add("frozen");
+    video.style.visibility = "hidden";
+  }
+}
 async function handleBarcode(code) {
   const digits = String(code || "").replace(/\D/g, "");
+  freezeFrame();
   stopCamera();
   $("bcManual").value = digits;
-  $("bcStatus").textContent = "Decoding done — looking up " + digits + "…";
+  $("bcStatus").textContent = "Got it — looking up " + digits + "…";
   if (navigator.vibrate) navigator.vibrate(60);
   try {
     const item = await barcodeLookup(digits);
@@ -2420,8 +2457,10 @@ function stopCamera() {
   const tb = $("bcTorch"); if (tb) tb.hidden = true;
 }
 function stopBarcode() {
+  bcOpen = false;
   stopCamera();
-  const card = $("barcodeCard"); if (card) card.hidden = true;
+  const ov = $("bcOverlay"); if (ov) ov.hidden = true;
+  document.body.classList.remove("bcOpen");
 }
 async function loadZXing() {
   if (!window.ZXingBrowser) await new Promise((res, rej) => {
@@ -2504,12 +2543,8 @@ async function snapBarcode() {
     return;
   }
   status.textContent = "Snapped — decoding the photo…";
-  const canvas = drawToCanvas(video, video.videoWidth, video.videoHeight, false);
-  const img = $("bcSnapImg");
-  img.src = canvas.toDataURL("image/jpeg", 0.85);
-  img.hidden = false;
   const hit = await decodeStill(video, video.videoWidth, video.videoHeight);
-  if (hit) { img.hidden = true; handleBarcode(hit); }
+  if (hit) handleBarcode(hit);
   else status.textContent = "Couldn't read that snap. Fill the frame with " +
     "the barcode, hold steady, good light — then Snap again. Or type the number.";
 }
@@ -2537,12 +2572,14 @@ async function decodePhotoFile(file) {
 async function startBarcode(meal) {
   bcMealTarget = meal || bcMealTarget || "Snacks";
   stopCamera();
-  const card = $("barcodeCard"), video = $("bcVideo"), status = $("bcStatus");
-  card.hidden = false;
-  $("bcTitle").textContent = "Scan barcode — " + bcMealTarget;
+  bcOpen = true;
+  const video = $("bcVideo"), status = $("bcStatus");
+  $("bcOverlay").hidden = false;
+  document.body.classList.add("bcOpen");
   $("bcResult").innerHTML = "";
-  $("bcSnapImg").hidden = true;
-  card.scrollIntoView({behavior: "smooth", block: "start"});
+  $("bcManual").value = "";
+  const cv = $("bcCanvas"); cv.hidden = true; cv.classList.remove("frozen");
+  video.style.visibility = "";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     status.textContent = "Camera not available here — Upload photo or type the number.";
     return;
@@ -2577,11 +2614,11 @@ async function startBarcode(meal) {
     if (caps.torch) $("bcTorch").hidden = false;
   } catch (e) { /* best effort */ }
   status.textContent = "Aim the barcode inside the frame — it reads " +
-    "automatically, or tap 📸 Snap photo.";
+    "and looks up automatically. Snap is the fallback if it can't.";
   let alive = true, last = 0, frame = 0;
   bcStop = () => { alive = false; };
   const loop = async ts => {
-    if (!alive || !bcStream) return;
+    if (!alive || !bcOpen || !bcStream) return;
     if (!bcBusy && ts - last > 140 && video.videoWidth) {
       last = ts; bcBusy = true; frame++;
       try {
@@ -2590,7 +2627,7 @@ async function startBarcode(meal) {
         const canvas = drawToCanvas(video, video.videoWidth,
           video.videoHeight, frame % 2 === 0);
         const hit = await decodeCanvas(canvas, false);
-        if (hit && alive) { alive = false; bcBusy = false; handleBarcode(hit); return; }
+        if (hit && alive && bcOpen) { alive = false; bcBusy = false; handleBarcode(hit); return; }
       } catch (e) { /* keep scanning */ }
       bcBusy = false;
     }
@@ -2601,6 +2638,13 @@ async function startBarcode(meal) {
 function initBarcode() {
   const close = $("bcClose");
   if (close) close.onclick = stopBarcode;
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && bcOpen) stopBarcode(); });
+  // Keep tab-swipe / pull gestures out of the scanner entirely.
+  const ov = $("bcOverlay");
+  if (ov) ov.addEventListener("touchmove", e => {
+    if (!e.target.closest(".bcPanel")) e.preventDefault();
+  }, {passive:false});
   const snap = $("bcSnap");
   if (snap) snap.onclick = () => snapBarcode();
   const torch = $("bcTorch");
