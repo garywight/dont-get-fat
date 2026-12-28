@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v99 drop-fix</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v100 sleep-lines</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1311,10 +1311,10 @@ function axes(ctx,w,h,padL,padB,padT,padR,max,min=0,opts={}){
   ctx.textAlign="left"; ctx.textBaseline="alphabetic";
   return {iw,ih,Y,ticks,step,grid};
 }
-function targetLine(ctx,w,padL,padR,Y,v){
+function targetLine(ctx,w,padL,padR,Y,v,color){
   // Dashed goal/target line with NO text on the chart (Gary, Dec 28:
   // labels were too busy). Each chart's legend below explains it.
-  ctx.strokeStyle="#f5a623"; ctx.setLineDash([5,4]); ctx.beginPath();
+  ctx.strokeStyle=color||"#f5a623"; ctx.lineWidth=1.6; ctx.setLineDash([5,4]); ctx.beginPath();
   ctx.moveTo(padL,Y(v)); ctx.lineTo(w-padR,Y(v)); ctx.stroke(); ctx.setLineDash([]);
 }
 function groupedBars(id, series, opts={}){
@@ -1960,7 +1960,8 @@ function drawSleepScore() {
     rngBars("sleepScoreChart", res, [{key:"score", colorFn: v => scoreColor(v)}],
       {min:0, max:100, step:10, valueLabels:true});
     const ih = h - padT - padB, Y = v => padT + ih - v/100*ih;
-    [90,75,60].forEach(v => targetLine(ctx,w,padL,padR,Y,v));
+    [[90,"#0d8a43"],[75,"#f07d12"],[60,"#c0392b"]]
+      .forEach(([v,c]) => targetLine(ctx,w,padL,padR,Y,v,c));
   }
 }
 function renderSleep(rows) {
