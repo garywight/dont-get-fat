@@ -179,6 +179,13 @@ nav#tabs button{transition:color .25s ease,box-shadow .25s ease}
 .sleepTile .t,.heartTile .t{font-family:Archivo,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.8px;font-size:12px;color:var(--navy);margin-top:8px;text-align:center;white-space:nowrap}
 .sleepTile .d,.heartTile .d{font-size:12px;color:var(--mut);margin-top:3px;text-align:center;white-space:nowrap}
 canvas.mini{height:180px}
+.wtTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#e8eef5;border-radius:11px;padding:3px;margin:2px 0 12px}
+.wtTabs button{border:0;background:transparent;border-radius:8px;padding:7px 2px;font-family:Archivo,sans-serif;font-weight:700;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.wtTabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(13,42,74,.18)}
+.wtAvgLbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--mut);text-transform:uppercase}
+.wtAvg{font-family:Archivo,sans-serif;font-weight:900;font-size:40px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
+.wtAvg small{font-size:16px;font-weight:700;color:var(--mut)}
+.wtRange{font-size:13px;color:var(--mut);margin-bottom:6px}
 .wtDelta{text-align:center;font-family:Archivo,sans-serif;font-weight:800;font-size:16px;margin:6px 0 0;min-height:20px}
 .heartTiles{margin:0 0 14px}
 .heartTile b{white-space:nowrap}
@@ -196,7 +203,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v65 no-password-prompt</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v66 weight-tabs</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -254,8 +261,14 @@ canvas.mini{height:180px}
 
 <section class="tab" id="tab-charts">
 <div class="kpiTiles" id="kpis"></div>
-<div class="card"><h2>Weight (lb) — 30 days</h2><canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p></div>
-<div class="card"><h2>Weight (lb) — 365 days</h2><canvas id="wt365Chart"></canvas><p class="wtDelta" id="wt365ChartDelta"></p></div>
+<div class="card"><h2>Weight</h2>
+<div class="wtTabs" role="tablist" aria-label="Weight range">
+<button type="button" data-wt="week">Week</button><button type="button" data-wt="month">Month</button><button type="button" data-wt="6m">6 Months</button><button type="button" data-wt="year">Year</button>
+</div>
+<div class="wtAvgLbl">Average</div>
+<div class="wtAvg"><span id="wtAvgVal">—</span> <small>lbs</small></div>
+<div class="wtRange" id="wtRangeLbl"></div>
+<canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p></div>
 <div class="card"><h2>Calories in vs Net — last 10 days</h2><canvas id="calChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ 1,950 target</p></div>
 <div class="card"><h2>Macros (g) — last 10 days</h2><canvas id="macroChart"></canvas>
@@ -1229,49 +1242,140 @@ function stackedBars(id, series){
   });
   grid(true);
 }
+/* wt-pure-start: range/series logic, no DOM (unit-tested) */
+const WT_RANGES = {week:{days:7,bucket:1}, month:{days:30,bucket:1},
+  "6m":{days:182,bucket:7}, year:{days:365,bucket:7}};
+const WT_Y_MIN = 170, WT_Y_MAX = 185, WT_GOAL = 175;
+function wtParseDate(v){
+  const s = String(v || "").trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return Date.UTC(+m[1], +m[2]-1, +m[3]);
+  const d = new Date(s);
+  return isNaN(d) ? null :
+    Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function weightSeries(sel, rows, now){
+  const cfg = WT_RANGES[sel] || WT_RANGES.week;
+  const today = wtParseDate(now || new Date());
+  const start = today - (cfg.days - 1) * 864e5;
+  const daily = (rows || [])
+    .map(r => ({t: wtParseDate(r && r[0]), v: num(r && r[1])}))
+    .filter(d => d.t !== null && d.v > 0 && d.t >= start && d.t <= today)
+    .sort((a,b) => a.t - b.t);
+  const avg = daily.length ?
+    Math.round(daily.reduce((a,d) => a + d.v, 0) / daily.length * 10) / 10
+    : null;
+  let points = daily;
+  if (cfg.bucket > 1 && daily.length) {
+    const buckets = new Map();
+    daily.forEach(d => {
+      const k = Math.floor((d.t - start) / (cfg.bucket * 864e5));
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(d);
+    });
+    points = [...buckets.entries()].sort((a,b) => a[0]-b[0]).map(([k, ds]) => ({
+      t: start + k * cfg.bucket * 864e5 + (cfg.bucket - 1) * 864e5 / 2,
+      v: Math.round(ds.reduce((a,d) => a + d.v, 0) / ds.length * 10) / 10}));
+  }
+  return {sel: WT_RANGES[sel] ? sel : "week", start, end: today, daily,
+    points, avg};
+}
+function wtRangeLabel(start, end){
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct",
+    "Nov","Dec"];
+  const f = t => { const d = new Date(t);
+    return mon[d.getUTCMonth()] + " " + d.getUTCDate(); };
+  const y1 = new Date(start).getUTCFullYear(),
+        y2 = new Date(end).getUTCFullYear();
+  if (y1 !== y2) return `${f(start)}, ${y1}–${f(end)}, ${y2}`;
+  // Apple style: same month collapses to "Dec 22–28, 2026".
+  return new Date(start).getUTCMonth() === new Date(end).getUTCMonth() ?
+    `${f(start)}–${new Date(end).getUTCDate()}, ${y2}` :
+    `${f(start)}–${f(end)}, ${y2}`;
+}
 function weightDeltaText(first, last){
   const diff=Math.round((last-first)*10)/10;
   if(diff===0) return "No change";
   return (diff<0 ? "Lost " : "Gained ") + Math.abs(diff).toFixed(1) + " lbs";
 }
-function weightLine(id, days){
-  const cv=$(id); if(!cv||!cv.clientWidth) return;
-  const deltaEl=$(id+"Delta");
-  const {ctx,w,h,padL,padB,padT,padR}=setupCanvas(cv);
-  const cutoff=Date.now()-days*864e5;
-  const data=dailyRows.filter(r=>r[0]&&num(r[1])>0&&new Date(r[0]).getTime()>=cutoff)
-    .map(r=>({label:String(r[0]).slice(5),v:num(r[1])}));
-  if(data.length<2){if(deltaEl)deltaEl.textContent="";
-    ctx.fillText("Not enough weigh-ins yet.",padL,padT+20);return;}
-  const vals=data.map(d=>d.v);
-  let min=Math.min(175,...vals), max=Math.max(...vals);
-  const span=Math.max(2,max-min); min-=span*.1; max+=span*.1;
-  const {iw,ih,Y}=axes(ctx,w,h,padL,padB,padT,padR,max,min);
-  targetLine(ctx,w,padL,padR,Y,175,"175 goal");
-  const X=i=>padL+i/(data.length-1)*iw;
-  ctx.fillStyle="rgba(31,111,214,.14)"; ctx.beginPath();
-  data.forEach((d,i)=>i?ctx.lineTo(X(i),Y(d.v)):ctx.moveTo(X(i),Y(d.v)));
-  ctx.lineTo(X(data.length-1),padT+ih); ctx.lineTo(X(0),padT+ih); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle="#1f6fd6"; ctx.lineWidth=2.5; ctx.beginPath();
-  data.forEach((d,i)=>i?ctx.lineTo(X(i),Y(d.v)):ctx.moveTo(X(i),Y(d.v)));
-  ctx.stroke(); ctx.lineWidth=1;
-  // Diagonal first -> last weigh-in, distinct from the blue line / orange goal.
-  const first=data[0], lastPt=data[data.length-1];
-  ctx.strokeStyle="#7b3fa0"; ctx.lineWidth=2; ctx.setLineDash([7,5]);
-  ctx.beginPath(); ctx.moveTo(X(0),Y(first.v));
-  ctx.lineTo(X(data.length-1),Y(lastPt.v)); ctx.stroke();
-  ctx.setLineDash([]); ctx.lineWidth=1;
-  if(deltaEl){
-    const diff=Math.round((lastPt.v-first.v)*10)/10;
-    deltaEl.textContent=weightDeltaText(first.v,lastPt.v);
-    deltaEl.style.color=diff<0 ? "#0d8a43" : diff>0 ? "#c0392b" : "#5a6b7d";
+/* wt-pure-end */
+let wtSel = "week";
+try { const saved = localStorage.getItem("dgf_wt_range");
+  if (WT_RANGES[saved]) wtSel = saved; } catch(e) {}
+function drawWeight(){
+  document.querySelectorAll(".wtTabs button").forEach(b => {
+    b.classList.toggle("active", b.dataset.wt === wtSel);
+    b.setAttribute("aria-selected", b.dataset.wt === wtSel ? "true" : "false");
+    b.onclick = () => { wtSel = b.dataset.wt;
+      try { localStorage.setItem("dgf_wt_range", wtSel); } catch(e) {}
+      drawWeight(); };
+  });
+  const {start, end, points, avg} = weightSeries(wtSel, dailyRows);
+  $("wtAvgVal").textContent = avg === null ? "—" : avg.toFixed(1);
+  $("wtRangeLbl").textContent = wtRangeLabel(start, end);
+  const cv = $("wtChart"), deltaEl = $("wtChartDelta");
+  if (!cv || !cv.clientWidth) return;
+  const {ctx,w,h,padL,padB,padT,padR} = setupCanvas(cv);
+  // Same fixed range on every tab, like Apple: 170–185 lb.
+  const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,
+    WT_Y_MAX, WT_Y_MIN, {step:2.5, labelStep:5});
+  targetLine(ctx,w,padL,padR,Y,WT_GOAL,"175 goal");
+  if (!points.length) {
+    deltaEl.textContent = "";
+    ctx.fillStyle = "#5a6b7d";
+    ctx.fillText("No weigh-ins in this range yet.", padL, padT + 20);
+    return;
   }
-  if(data.length<=40){ctx.fillStyle="#0d2a4a";
-    data.forEach((d,i)=>{ctx.beginPath();ctx.arc(X(i),Y(d.v),3,0,7);ctx.fill();});}
-  ctx.fillStyle="#5a6b7d";
-  ctx.fillText(data[0].label,padL,h-8);
-  const last=data[data.length-1];
-  ctx.fillText(last.label+" • "+last.v+" lb",w-padR-110,h-8);
+  const clampY = v => Y(Math.max(WT_Y_MIN, Math.min(WT_Y_MAX, v)));
+  const X = t => padL + (t - start) / Math.max(end - start, 1) * iw;
+  if (points.length > 1) {
+    ctx.fillStyle = "rgba(31,111,214,.14)"; ctx.beginPath();
+    points.forEach((d,i) => i ? ctx.lineTo(X(d.t),clampY(d.v))
+                              : ctx.moveTo(X(d.t),clampY(d.v)));
+    ctx.lineTo(X(points[points.length-1].t), padT+ih);
+    ctx.lineTo(X(points[0].t), padT+ih); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#1f6fd6"; ctx.lineWidth = 2.5; ctx.beginPath();
+    points.forEach((d,i) => i ? ctx.lineTo(X(d.t),clampY(d.v))
+                              : ctx.moveTo(X(d.t),clampY(d.v)));
+    ctx.stroke(); ctx.lineWidth = 1;
+    // Purple dashed diagonal first -> last point (progress line).
+    const first = points[0], lastPt = points[points.length-1];
+    ctx.strokeStyle = "#7b3fa0"; ctx.lineWidth = 2; ctx.setLineDash([7,5]);
+    ctx.beginPath(); ctx.moveTo(X(first.t),clampY(first.v));
+    ctx.lineTo(X(lastPt.t),clampY(lastPt.v)); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1;
+    const diff = Math.round((lastPt.v - first.v) * 10) / 10;
+    deltaEl.textContent = weightDeltaText(first.v, lastPt.v);
+    deltaEl.style.color = diff < 0 ? "#0d8a43" :
+      diff > 0 ? "#c0392b" : "#5a6b7d";
+  } else deltaEl.textContent = "";
+  if (points.length <= 40) { ctx.fillStyle = "#0d2a4a";
+    points.forEach(d => { ctx.beginPath();
+      ctx.arc(X(d.t),clampY(d.v),3,0,7); ctx.fill(); }); }
+  // X labels: weekdays (Week), thinned dates (Month), months (6M/Year).
+  ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
+  const dow = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct",
+    "Nov","Dec"];
+  let labels = [];
+  if (wtSel === "week")
+    labels = points.map(d => [d.t, dow[new Date(d.t).getUTCDay()]]);
+  else if (wtSel === "month") {
+    const step = Math.max(1, Math.ceil(points.length / 5));
+    labels = points.filter((d,i) => i % step === 0 || i === points.length-1)
+      .map(d => [d.t, mon[new Date(d.t).getUTCMonth()] + " " +
+        new Date(d.t).getUTCDate()]);
+  } else {
+    let lastMon = -1;
+    points.forEach(d => { const m = new Date(d.t).getUTCMonth();
+      if (m !== lastMon) { labels.push([d.t, mon[m]]); lastMon = m; } });
+    if (wtSel === "year")
+      labels = labels.filter((l,i) => i % 2 === 0);
+  }
+  labels.forEach(([t,lab]) => {
+    const x = Math.max(padL + 14, Math.min(w - padR - 14, X(t)));
+    ctx.fillText(lab, x, h - 8); });
+  ctx.textAlign = "left";
 }
 function drawCharts(){
   const col=k=>helperRows.map(r=>num(r[k]));
@@ -1302,8 +1406,7 @@ function drawCharts(){
     {values:fs.map(x=>x[0]),color:"#0d8a43"},
     {values:fs.map(x=>x[1]),color:"#c0392b"}],
     {target:38,targetLabel:"38g",target2:50,target2Label:"50g"});
-  weightLine("wtChart",30);
-  weightLine("wt365Chart",365);
+  drawWeight();
 }
 window.addEventListener("resize", () => {
   if ($("tab-charts").classList.contains("active")) drawCharts();
@@ -1646,7 +1749,7 @@ async function load() {
   const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart, log] =
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T500",
-      "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J400",
+      "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:J800",
       "'Exercise Log'!A2:L80", "Sleep!A2:T15", "Settings!A2:C20",
       "'Heart Rate'!A2:G62", "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
