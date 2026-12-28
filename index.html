@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v67 chart-tabs</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v68 chart-fix</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1560,11 +1560,12 @@ function dailyEntries(){
   // I fiber J sugar K sodium L caffeine M first N exMin O mi P exCal Q net
   return (dailyRows || []).map(r => ({t: wtParseDate(r && r[0]),
     logged: num(r && r[4]) > 0,
-    vals: {cal:num(r[4]), protein:num(r[5]), carbs:num(r[6]), fat:num(r[7]),
-      fiber:num(r[8]), sugar:num(r[9]), caff:num(r[11]),
-      exMin:num(r[13]), exCal:num(r[15]), net:num(r[16])}}))
+    vals: {cal:num(r&&r[4]), protein:num(r&&r[5]), carbs:num(r&&r[6]), fat:num(r&&r[7]),
+      fiber:num(r&&r[8]), sugar:num(r&&r[9]), caff:num(r&&r[11]),
+      exMin:num(r&&r[13]), exCal:num(r&&r[15]), net:num(r&&r[16])}}))
     .filter(e => e.t !== null);
 }
+const safeDraw=(label,fn)=>{try{fn()}catch(e){console.error(label,e)}};
 function drawCharts(){
   const entries = dailyEntries();
   const chart = (id, keys, series, opts, avgKey, unit, dec=0) => {
@@ -1917,13 +1918,33 @@ function renderSettings(rows) {
 }
 
 /* ---------- load ---------- */
+async function fetchDailyTail() {
+  // Daily Summary is chronological ASCENDING from 2015 (~4,200 rows after
+  // the Apple backfill) — A2:Q1200 only reached 2018, so every daily
+  // chart (and weight) was empty. Read the date column, locate the last
+  // ~400 days, fetch just that tail.
+  const [dates] = await batchGet(["'Daily Summary'!A2:A8000"]);
+  const ts = dates.map(r => wtParseDate(r && r[0]));
+  const valid = ts.filter(t => t !== null);
+  if (!valid.length) return [];
+  const descending = valid[0] > valid[valid.length - 1];
+  if (descending) { const [rows] = await batchGet(["'Daily Summary'!A2:Q450"]); return rows; }
+  const cutoff = wtParseDate(todayDenver()) - 400 * 864e5;
+  let idx = ts.findIndex(t => t !== null && t >= cutoff);
+  if (idx < 0) idx = Math.max(0, dates.length - 450);
+  const startRow = 2 + idx, endRow = startRow + 500;
+  const [rows] = await batchGet([`'Daily Summary'!A${startRow}:Q${endRow}`]);
+  return rows;
+}
 async function load() {
-  const [diary, today, lib, kpi, helper, daily, exercise, sleep, settings, heart, log] =
+  // Core first (small), history in separate guarded calls — one huge
+  // batchGet (Daily 1200 + Exercise 1500 + Sleep/Heart 800) risked the
+  // proxy/timeout blanking everything, and one failure must not kill all.
+  const [diary, today, lib, kpi, helper, settings, log] =
     await batchGet([
       "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T500",
-      "Charts!A3:M5", "Charts!AC2:AN11", "'Daily Summary'!A2:Q1200",
-      "'Exercise Log'!A2:L1500", "Sleep!A2:T800", "Settings!A2:C20",
-      "'Heart Rate'!A2:G800", "'Food Log'!D2:Q80"]);
+      "Charts!A3:M5", "Charts!AC2:AN11", "Settings!A2:C20",
+      "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
   library = lib.filter(r => r[0]);
   $("libraryList").innerHTML = library.map(r =>
@@ -1931,15 +1952,31 @@ async function load() {
   renderToday(diary, today);
   renderDiary(diary);
   calByDay = null; renderCalendar(); fetchFoodHistory();
-  renderKpis(kpi, sleep, helper, heart);
   helperRows = helper.filter(r => r[0]);
-  dailyRows = daily;
-  renderExercise(exercise);
-  renderSleep(sleep);
-  renderHeart(heart);
   renderLibrary($("libSearch").value);
   renderSettings(settings);
-  if ($("tab-charts").classList.contains("active")) drawCharts();
+  const redrawActive = () => {
+    if ($("tab-charts").classList.contains("active")) safeDraw("charts", drawCharts);
+    if ($("tab-exercise").classList.contains("active")) safeDraw("exercise", drawExercise);
+    if ($("tab-sleep").classList.contains("active")) safeDraw("sleep", drawSleepScore);
+    if ($("tab-heart").classList.contains("active")) safeDraw("heart", drawHeart);
+  };
+  const jobs = [
+    fetchDailyTail().then(rows => { dailyRows = rows; redrawActive(); }),
+    batchGet(["'Exercise Log'!A2:L700"]).then(([rows]) =>
+      safeDraw("renderExercise", () => renderExercise(rows))),
+    batchGet(["Sleep!A2:T450"]).then(([rows]) => {
+      safeDraw("renderSleep", () => renderSleep(rows));
+      safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows)); }),
+    batchGet(["'Heart Rate'!A2:G450"]).then(([rows]) => {
+      safeDraw("renderHeart", () => renderHeart(rows));
+      safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows)); }),
+  ];
+  safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows));
+  redrawActive();
+  const settled = await Promise.allSettled(jobs);
+  settled.forEach(r => { if (r.status === "rejected") console.error("history load", r.reason); });
+  redrawActive();
   $("updatedAt").textContent = "Updated " +
     new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
 }
