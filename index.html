@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v86 short-barcode</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v87 ios-decode</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -2633,6 +2633,53 @@ async function getDetector() {
   } catch (e) { bcDetector = false; }
   return bcDetector || null;
 }
+let bcH5Promise = null;
+function loadHtml5() {
+  if (window.Html5Qrcode) return Promise.resolve(window.Html5Qrcode);
+  if (!bcH5Promise) bcH5Promise = new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = "html5-qrcode.min.js";
+    sc.onload = () => window.Html5Qrcode ? res(window.Html5Qrcode)
+      : rej(new Error("Html5Qrcode global missing"));
+    sc.onerror = () => { bcH5Promise = null; rej(new Error("html5-qrcode load failed")); };
+    document.head.appendChild(sc);
+  });
+  return bcH5Promise;
+}
+async function decodeCanvasHtml5(canvas, errs) {
+  try {
+    const H5 = await loadHtml5();
+    let host = document.getElementById("bcH5Host");
+    if (!host) { host = document.createElement("div"); host.id = "bcH5Host";
+      host.style.display = "none"; document.body.appendChild(host); }
+    const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+    if (!blob) return null;
+    const file = new File([blob], "barcode.png", {type: "image/png"});
+    const scanner = new H5("bcH5Host", {verbose: false});
+    const text = await scanner.scanFile(file, false);
+    const v = String(text || "").replace(/\D/g, "");
+    if (barcodeCandidates(v).length) return v;
+    if (errs) errs.push("html5 read \"" + text + "\" (not UPC/EAN)");
+  } catch (e) {
+    if (errs && !/No MultiFormat|NotFound|no barcode/i.test(e.message || ""))
+      errs.push("html5: " + (e.name || "Error") + " " + (e.message || e));
+  }
+  return null;
+}
+function thresholdCanvas(canvas) {
+  const c = document.createElement("canvas");
+  c.width = canvas.width; c.height = canvas.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(canvas, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const g = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+    const v = g < 140 ? 0 : 255;
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
 /* Decode one canvas with native detector and/or ZXing. Returns digits|null. */
 async function decodeCanvas(canvas, both, errs) {
   const det = await getDetector();
@@ -2657,6 +2704,15 @@ async function decodeCanvas(canvas, both, errs) {
   } catch (e) {
     if (errs && !/NotFound/.test(e.name || ""))
       errs.push("ZXing: " + (e.name || "Error") + " " + (e.message || ""));
+  }
+  if (both) {
+    try {
+      const reader = await loadZXing();
+      const r = reader.decodeFromCanvas(thresholdCanvas(canvas));
+      const v = String(r.getText() || "").replace(/\D/g, "");
+      if (barcodeCandidates(v).length) return v;
+    } catch (e) { /* fall through to html5 */ }
+    return decodeCanvasHtml5(canvas, errs);
   }
   return null;
 }
@@ -2883,15 +2939,16 @@ async function startBarcode(meal) {
   const loop = async ts => {
     if (!alive || !bcOpen) return;
     if (bcStream && !bcBusy && !bcPaused &&
-        ts - last > (bcIsIOS ? 300 : 140) && video.videoWidth) {
+        ts - last > (bcIsIOS ? 250 : 140) && video.videoWidth) {
       last = ts; bcBusy = true; frame++;
       try {
         // ZXing on iPhone CPU: smaller crop-only frames, or decode
         // blocks the main thread and the preview stutters/freezes.
         const canvas = bcIsIOS
-          ? drawToCanvas(video, video.videoWidth, video.videoHeight, true, 1100)
+          ? drawToCanvas(video, video.videoWidth, video.videoHeight,
+              frame % 2 === 0, 1600)
           : drawToCanvas(video, video.videoWidth, video.videoHeight, frame % 2 === 0);
-        const hit = await decodeCanvas(canvas, false);
+        const hit = await decodeCanvas(canvas, bcIsIOS && frame % 3 === 0);
         if (hit && alive && bcOpen) { alive = false; bcBusy = false; handleBarcode(hit); return; }
       } catch (e) { /* keep scanning */ }
       bcBusy = false;

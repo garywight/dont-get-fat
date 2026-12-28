@@ -1,5 +1,5 @@
-const C="dgf-v87";
-self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["manifest.webmanifest","icon-512.png","zxing.min.js"])))});
+const C="dgf-v88";
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["manifest.webmanifest","icon-512.png","zxing.min.js","html5-qrcode.min.js"])))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{
   if(e.request.url.includes("googleapis.com")||e.request.url.includes("accounts.google.com")||e.request.url.includes("script.google.com")||e.request.url.includes("script.googleusercontent.com")||e.request.url.includes("api.nal.usda.gov")||e.request.url.includes("openfoodfacts.org")||e.request.url.includes("unpkg.com")||e.request.url.includes("jsdelivr.net")||e.request.method!=="GET")return;
