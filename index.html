@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v72 outlier-axes</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v73 goal-left</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1204,8 +1204,19 @@ function axes(ctx,w,h,padL,padB,padT,padR,max,min=0,opts={}){
 function targetLine(ctx,w,padL,padR,Y,v,label){
   ctx.strokeStyle="#f5a623"; ctx.setLineDash([5,4]); ctx.beginPath();
   ctx.moveTo(padL,Y(v)); ctx.lineTo(w-padR,Y(v)); ctx.stroke(); ctx.setLineDash([]);
-  if(label){ctx.fillStyle="#5a6b7d"; ctx.textAlign="right";
-  ctx.fillText(label,w-padR-2,Y(v)-3); ctx.textAlign="left";}
+  if(label){
+    // Goal label on the LEFT in smaller type (Gary, Dec 28): on the right
+    // it collided with the newest data entries. White backing keeps it
+    // readable over bars/lines at the left edge.
+    const prevFont=ctx.font;
+    ctx.font="9px Roboto, sans-serif"; ctx.textAlign="left";
+    const tw=ctx.measureText(label).width;
+    ctx.fillStyle="rgba(255,255,255,.85)";
+    ctx.fillRect(padL+2,Y(v)-12,tw+4,11);
+    ctx.fillStyle="#5a6b7d";
+    ctx.fillText(label,padL+4,Y(v)-3);
+    ctx.font=prevFont;
+  }
 }
 function groupedBars(id, series, opts={}){
   const cv=$(id); if(!cv||!cv.clientWidth) return;
@@ -1215,8 +1226,6 @@ function groupedBars(id, series, opts={}){
   let max=Math.max(opts.target||0,...all,1)*1.12;
   let min=Math.min(0,...all); if(min<0)min*=1.12;
   const {iw,ih,Y,grid}=axes(ctx,w,h,padL,padB,padT,padR,max,min);
-  if(opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel||opts.target);
-  if(opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label||opts.target2);
   const bw=iw/Math.max(labels.length,1), gw=bw*0.78, sw=gw/series.length;
   labels.forEach((lab,i)=>{
     series.forEach((sr,j)=>{
@@ -1227,6 +1236,8 @@ function groupedBars(id, series, opts={}){
     ctx.fillStyle="#5a6b7d"; ctx.fillText(lab,padL+i*bw+2,h-8);
   });
   grid(true);
+  if(opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel||opts.target);
+  if(opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label||opts.target2);
 }
 function stackedBars(id, series){
   const cv=$(id); if(!cv||!cv.clientWidth) return;
@@ -1328,8 +1339,8 @@ function drawWeight(){
   // Same fixed range on every tab, like Apple: 170–185 lb.
   const {iw,ih,Y} = axes(ctx,w,h,padL,padB,padT,padR,
     WT_Y_MAX, WT_Y_MIN, {step:2.5, labelStep:5});
-  targetLine(ctx,w,padL,padR,Y,WT_GOAL,"175 goal");
   if (!points.length) {
+    targetLine(ctx,w,padL,padR,Y,WT_GOAL,"175 goal");
     deltaEl.textContent = "";
     ctx.fillStyle = "#5a6b7d";
     ctx.fillText("No weigh-ins in this range yet.", padL, padT + 20);
@@ -1361,6 +1372,7 @@ function drawWeight(){
   if (points.length <= 40) { ctx.fillStyle = "#0d2a4a";
     points.forEach(d => { ctx.beginPath();
       ctx.arc(X(d.t),clampY(d.v),3,0,7); ctx.fill(); }); }
+  targetLine(ctx,w,padL,padR,Y,WT_GOAL,"175 goal");
   // X labels: weekdays (Week), thinned dates (Month), months (6M/Year).
   ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
   const dow = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -1554,9 +1566,10 @@ function rngBars(id, res, series, opts={}){
     Math.max(opts.target || 0, opts.target2 || 0, ...totals, 1) * 1.12;
   const {iw,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max,min,
     opts.step ? {step:opts.step, labelStep:opts.labelStep || opts.step} : {});
-  if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
-  if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label || opts.target2);
-  if (!has) { ctx.fillStyle = "#5a6b7d";
+  if (!has) {
+    if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
+    if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label || opts.target2);
+    ctx.fillStyle = "#5a6b7d";
     ctx.fillText(opts.empty || "No data in this range yet.", padL, padT + 20); return; }
   const bw = iw / Math.max(pts.length, 1);
   pts.forEach((p,i) => {
@@ -1607,6 +1620,8 @@ function rngBars(id, res, series, opts={}){
   });
   ctx.textAlign = "left";
   grid(true);
+  if (opts.target) targetLine(ctx,w,padL,padR,Y,opts.target,opts.targetLabel || opts.target);
+  if (opts.target2) targetLine(ctx,w,padL,padR,Y,opts.target2,opts.target2Label || opts.target2);
 }
 function rngLines(id, res, series, opts={}){
   const cv = $(id); if (!cv || !cv.clientWidth) return;
@@ -1775,7 +1790,6 @@ function exBars(id, vals, labels, color, target, targetLabel) {
   if (!vals.some(v => v > 0)) { ctx.fillText("No workouts in this window yet.", padL, padT + 20); return; }
   const max = Math.max(target || 0, ...vals) * 1.15;
   const {iw,Y,grid} = axes(ctx,w,h,padL,padB,padT,padR,max);
-  if (target) targetLine(ctx,w,padL,padR,Y,target,targetLabel);
   const bw = iw / vals.length;
   vals.forEach((v,i) => {
     const x = padL + i*bw + Math.max(2, bw*0.14), bwid = Math.max(bw*0.72, 2);
@@ -1791,6 +1805,7 @@ function exBars(id, vals, labels, color, target, targetLabel) {
     }
   });
   grid(true);
+  if (target) targetLine(ctx,w,padL,padR,Y,target,targetLabel);
 }
 function drawExercise() {
   const byDay = exByDay();
