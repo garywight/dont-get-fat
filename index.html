@@ -156,6 +156,11 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
 @media(max-width:560px){.bcControls{grid-template-columns:1fr auto}.bcControls .bcFile{grid-column:1/-1}}
 .bcRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 .bcRow3{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
+.bcPortion{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px;margin-top:8px;align-items:center}
+.bcPortion input,.bcPortion select{min-width:0;width:100%;padding:7px 8px;font-size:16px}
+.bcPortion input{text-align:center;padding:7px 2px;font-variant-numeric:tabular-nums}
+.bcPortion select{padding:7px 4px}
+#bcHint{margin:6px 0 0}
 body.bcOpen{overflow:hidden}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .libTable{table-layout:fixed}
@@ -265,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v83 scanner-result</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v84 scanner-portion</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -959,7 +964,10 @@ function mealAddHintText(meal) {
   if (!foodEl || !foodEl.value.trim()) return "";
   const lib = findLib(foodEl.value);
   if (!lib) return "Not in Your Library — pick a Master result above to import it, or quantity counts as servings.";
-  const qty = num(qtyEl && qtyEl.value), unit = unitEl ? unitEl.value : "serving";
+  return portionHintText(lib, num(qtyEl && qtyEl.value),
+    unitEl ? unitEl.value : "serving");
+}
+function portionHintText(lib, qty, unit) {
   const servings = toServings(lib, qty, unit);
   const cal = Math.round(num(lib[2]) * servings);
   return `Library serving: ${lib[1] || "1 serving"} = ${Math.round(num(lib[2]))} cal` +
@@ -2424,27 +2432,65 @@ function setBcResultState(on) {
 function showBarcodeResult(item) {
   bcItem = item;
   setBcResultState(true);
+  // Portion picker, same as the Diary entry row: qty + unit from the
+  // Library row this food will have (existing row if already imported,
+  // else the exact row importMaster will write), defaulting to one
+  // serving expressed in the serving unit (e.g. 12 fl oz).
+  const lib = findLib(item.name) || masterToLibraryRow(item, todayDenver());
+  // Default exactly 1 serving (Diary's serving-amount default can drift
+  // a percent on imported liquids via the density estimate); fall back
+  // to the Diary default when "serving" is not an offered unit.
+  const du = unitOptions(lib).some(o => o.v === "serving")
+    ? {qty: 1, unit: "serving"} : defaultUnit(lib);
   $("bcResult").innerHTML =
     `<div class="masterRow"><div class="grow"><b>${esc(item.name)}</b>` +
     `<span class="srcTag${item.source === "OFF" ? " off" : ""}">` +
     `${item.source === "USDA" ? "USDA" : "Open Food Facts"}</span>` +
     `<div class="mut">${esc(item.servingText)} · ${masterCal(item)} cal</div></div></div>` +
+    `<div class="bcPortion"><input id="bcQty" type="number" autocomplete="off" ` +
+    `inputmode="decimal" step="any" min="0" value="${fmtAmt(du.qty)}" ` +
+    `aria-label="Portion amount"><select id="bcUnit" autocomplete="off" ` +
+    `aria-label="Portion unit">` +
+    unitOptions(lib).map(o =>
+      `<option value="${o.v}"${o.v === du.unit ? " selected" : ""}>${esc(o.label)}</option>`).join("") +
+    `</select></div><p class="mut" id="bcHint"></p>` +
     `<div class="bcRow3"><select id="bcMeal" aria-label="Meal">` +
     Object.keys(SECTIONS).map(m =>
       `<option${m === bcMealTarget ? " selected" : ""}>${m}</option>`).join("") +
     `</select><button id="bcAddMeal">Add to ${bcMealTarget}</button></div>` +
     `<p class="mut" id="bcDone">Adds to Your Food Library and to the meal.</p>`;
+  const qtyEl = $("bcQty"), unitEl = $("bcUnit");
+  unitEl.dataset.unit = unitEl.value;
+  const hint = () => { $("bcHint").textContent =
+    portionHintText(lib, num(qtyEl.value), unitEl.value); };
+  hint();
+  qtyEl.oninput = hint;
+  unitEl.onchange = () => { // same portion, new label: convert the number
+    const prev = unitEl.dataset.unit || unitEl.value;
+    if (num(qtyEl.value) > 0 && prev !== unitEl.value)
+      qtyEl.value = fmtAmt(fromServings(lib,
+        toServings(lib, num(qtyEl.value), prev), unitEl.value));
+    unitEl.dataset.unit = unitEl.value;
+    hint();
+  };
+  qtyEl.onkeydown = e => { if (e.key === "Enter") { e.preventDefault();
+    $("bcAddMeal").click(); } };
   // One action: it's food he's eating, so import to the Library AND
-  // add to the meal — no separate Import / Import + add choice.
+  // add the chosen portion to the meal — no separate Import choice.
   $("bcMeal").onchange = () => {
     $("bcAddMeal").textContent = "Add to " + $("bcMeal").value;
   };
   $("bcAddMeal").onclick = async () => {
     const meal = $("bcMeal").value, btn = $("bcAddMeal");
+    const qty = num(qtyEl.value), unit = unitEl.value;
+    if (!(qty > 0)) {
+      $("bcDone").textContent = "Enter a portion amount above 0 first.";
+      qtyEl.focus(); return;
+    }
     btn.disabled = true; btn.textContent = "Adding…";
     try {
-      const lib = await importMaster(bcItem);
-      addDrafts[meal] = {food: lib[0], qty: "1", unit: "serving"};
+      const imported = await importMaster(bcItem);
+      addDrafts[meal] = {food: imported[0], qty: fmtAmt(qty), unit};
       renderDiary(diaryRows);
       stopBarcode();
       await addFood(meal);
