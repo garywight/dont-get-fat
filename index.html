@@ -182,12 +182,14 @@ canvas.mini{height:180px}
 .rngTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#e8eef5;border-radius:11px;padding:3px;margin:2px 0 12px}
 .rngTabs button{border:0;background:transparent;border-radius:8px;padding:7px 2px;font-family:Archivo,sans-serif;font-weight:700;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
 .rngTabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(13,42,74,.18)}
+.rngTabs5{grid-template-columns:repeat(5,1fr)}
+.rngTabs5 button{font-size:12px;padding:7px 1px}
 .rngAvgLbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--mut);text-transform:uppercase}
 .rngAvg{font-family:Archivo,sans-serif;font-weight:900;font-size:34px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
 .rngAvg small{font-size:15px;font-weight:700;color:var(--mut)}
 .rngRange{font-size:13px;color:var(--mut);margin-bottom:6px}
-.wtTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#e8eef5;border-radius:11px;padding:3px;margin:2px 0 12px}
-.wtTabs button{border:0;background:transparent;border-radius:8px;padding:7px 2px;font-family:Archivo,sans-serif;font-weight:700;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.wtTabs{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:#e8eef5;border-radius:11px;padding:3px;margin:2px 0 12px}
+.wtTabs button{border:0;background:transparent;border-radius:8px;padding:7px 1px;font-family:Archivo,sans-serif;font-weight:700;font-size:12px;color:var(--mut);cursor:pointer;white-space:nowrap}
 .wtTabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(13,42,74,.18)}
 .wtAvgLbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--mut);text-transform:uppercase}
 .wtAvg{font-family:Archivo,sans-serif;font-weight:900;font-size:40px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
@@ -210,7 +212,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v68 chart-fix</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v69 five-year</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -270,7 +272,7 @@ canvas.mini{height:180px}
 <div class="kpiTiles" id="kpis"></div>
 <div class="card"><h2 id="wtTitle">Weight</h2>
 <div class="wtTabs" role="tablist" aria-label="Weight range">
-<button type="button" data-wt="week">Week</button><button type="button" data-wt="month">Month</button><button type="button" data-wt="6m">6 Months</button><button type="button" data-wt="year">Year</button>
+<button type="button" data-wt="week">Week</button><button type="button" data-wt="month">Month</button><button type="button" data-wt="6m">6 Months</button><button type="button" data-wt="year">Year</button><button type="button" data-wt="5y">5 Years</button>
 </div>
 <div class="wtAvgLbl">Average</div>
 <div class="wtAvg"><span id="wtAvgVal">—</span> <small>lbs</small></div>
@@ -292,26 +294,26 @@ canvas.mini{height:180px}
 
 <section class="tab" id="tab-exercise">
 <div class="heartTiles exTiles" id="exSummary"></div>
-<div class="card"><h2 class="centerH">Calories burned</h2><div class="rngTabs" data-chart="exCalChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exCalChartAvg">—</span> <small id="exCalChartAvgUnit"></small></div><div class="rngRange" id="exCalChartRange"></div><canvas id="exCalChart"></canvas>
+<div class="card"><h2 class="centerH">Calories burned</h2><div class="rngTabs rngTabs5" data-chart="exCalChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button><button type="button" data-rng="5y">5 Years</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exCalChartAvg">—</span> <small id="exCalChartAvgUnit"></small></div><div class="rngRange" id="exCalChartRange"></div><canvas id="exCalChart"></canvas>
 <p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target</p></div>
-<div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
+<div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs rngTabs5" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button><button type="button" data-rng="5y">5 Years</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
 <p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target</p></div>
-<div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
+<div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs rngTabs5" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button><button type="button" data-rng="5y">5 Years</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
 <p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace</p></div>
 <div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
 </section>
 
 <section class="tab" id="tab-sleep">
 <div class="card" id="sleepScoreCard"></div>
-<div class="card" style="padding:14px 16px 10px"><h2 class="centerH" style="margin-bottom:6px">Sleep Score</h2><div class="rngTabs" data-chart="sleepScoreChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="sleepScoreChartAvg">—</span> <small id="sleepScoreChartAvgUnit"></small></div><div class="rngRange" id="sleepScoreChartRange"></div><canvas id="sleepScoreChart" class="mini"></canvas></div>
+<div class="card" style="padding:14px 16px 10px"><h2 class="centerH" style="margin-bottom:6px">Sleep Score</h2><div class="rngTabs rngTabs5" data-chart="sleepScoreChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button><button type="button" data-rng="5y">5 Years</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="sleepScoreChartAvg">—</span> <small id="sleepScoreChartAvgUnit"></small></div><div class="rngRange" id="sleepScoreChartRange"></div><canvas id="sleepScoreChart" class="mini"></canvas></div>
 <div class="card"><h2>Recent nights</h2><div id="sleepList"></div></div>
 </section>
 
 <section class="tab" id="tab-heart">
 <div class="heartTiles" id="heartHeroes"></div>
-<div class="card"><h2>Sleep &amp; resting heart rate</h2><div class="rngTabs" data-chart="heartRestChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartRestChartAvg">—</span> <small id="heartRestChartAvgUnit"></small></div><div class="rngRange" id="heartRestChartRange"></div><canvas id="heartRestChart"></canvas>
+<div class="card"><h2>Sleep &amp; resting heart rate</h2><div class="rngTabs rngTabs5" data-chart="heartRestChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button><button type="button" data-rng="5y">5 Years</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartRestChartAvg">—</span> <small id="heartRestChartAvgUnit"></small></div><div class="rngRange" id="heartRestChartRange"></div><canvas id="heartRestChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Sleep avg HR &nbsp;<span style="color:#0d8a43">■</span> Resting HR &nbsp;(bpm)</p></div>
-<div class="card"><h2>Exercise heart rate</h2><div class="rngTabs" data-chart="heartExChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartExChartAvg">—</span> <small id="heartExChartAvgUnit"></small></div><div class="rngRange" id="heartExChartRange"></div><canvas id="heartExChart"></canvas>
+<div class="card"><h2>Exercise heart rate</h2><div class="rngTabs rngTabs5" data-chart="heartExChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button><button type="button" data-rng="5y">5 Years</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="heartExChartAvg">—</span> <small id="heartExChartAvgUnit"></small></div><div class="rngRange" id="heartExChartRange"></div><canvas id="heartExChart"></canvas>
 <p class="mut"><span style="color:#c0392b">■</span> Exercise avg HR &nbsp;<span style="color:#f5a623">■</span> Exercise max HR &nbsp;(bpm)</p></div>
 <div class="card"><h2>Recent days</h2><div id="heartList"></div>
 <p class="mut">CASE to fill resting/walking from Apple Health.</p></div>
@@ -1248,7 +1250,8 @@ function stackedBars(id, series){
 }
 /* wt-pure-start: range/series logic, no DOM (unit-tested) */
 const WT_RANGES = {week:{days:7,bucket:1}, month:{days:30,bucket:1},
-  "6m":{days:182,bucket:7}, year:{days:365,bucket:7}};
+  "6m":{days:182,bucket:7}, year:{days:365,bucket:7},
+  "5y":{days:1826,bucket:"month"}};
 const WT_Y_MIN = 170, WT_Y_MAX = 185, WT_GOAL = 175;
 function wtParseDate(v){
   const s = String(v || "").trim();
@@ -1270,7 +1273,18 @@ function weightSeries(sel, rows, now){
     Math.round(daily.reduce((a,d) => a + d.v, 0) / daily.length * 10) / 10
     : null;
   let points = daily;
-  if (cfg.bucket > 1 && daily.length) {
+  if (cfg.bucket === "month" && daily.length) {
+    const buckets = new Map();
+    daily.forEach(d => {
+      const dt = new Date(d.t);
+      const k = dt.getUTCFullYear() * 12 + dt.getUTCMonth();
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(d);
+    });
+    points = [...buckets.entries()].sort((a,b) => a[0]-b[0]).map(([k, ds]) => ({
+      t: Date.UTC(Math.floor(k/12), k%12, 15),
+      v: Math.round(ds.reduce((a,d) => a + d.v, 0) / ds.length * 10) / 10}));
+  } else if (cfg.bucket > 1 && daily.length) {
     const buckets = new Map();
     daily.forEach(d => {
       const k = Math.floor((d.t - start) / (cfg.bucket * 864e5));
@@ -1373,6 +1387,10 @@ function drawWeight(){
     labels = points.filter((d,i) => i % step === 0 || i === points.length-1)
       .map(d => [d.t, mon[new Date(d.t).getUTCMonth()] + " " +
         new Date(d.t).getUTCDate()]);
+  } else if (wtSel === "5y") {
+    let lastYr = -1;
+    points.forEach(d => { const y = new Date(d.t).getUTCFullYear();
+      if (y !== lastYr) { labels.push([d.t, String(y)]); lastYr = y; } });
   } else {
     let lastMon = -1;
     points.forEach(d => { const m = new Date(d.t).getUTCMonth();
@@ -1388,7 +1406,8 @@ function drawWeight(){
 
 /* rng-pure-start: generic Week/Month/6M/Year chart engine (unit-tested) */
 const RNG_RANGES = {week:{days:7,bucket:1}, month:{days:30,bucket:1},
-  "6m":{days:182,bucket:7}, year:{days:365,bucket:7}};
+  "6m":{days:182,bucket:7}, year:{days:365,bucket:7},
+  "5y":{days:1826,bucket:"month"}};
 function rngSel(id, dflt){
   try { const v = localStorage.getItem("dgf_range_" + id);
     if (RNG_RANGES[v]) return v; } catch(e) {}
@@ -1408,8 +1427,18 @@ function rngPoints(sel, entries, keys, agg, bucketOverride, now){
   const inWin = (entries || []).filter(e => e.t >= start && e.t <= end);
   const byDay = new Map(inWin.map(e => [e.t, e]));
   const points = [];
-  for (let b = start; b <= end; b += bucket * 864e5) {
-    const days = Math.min(bucket, Math.round((end - b) / 864e5) + 1);
+  const spans = [];
+  if (bucket === "month") {
+    const sd = new Date(start);
+    for (let y = sd.getUTCFullYear(), m = sd.getUTCMonth(); ; m++) {
+      const b = Math.max(start, Date.UTC(y, m, 1));
+      const e = Math.min(end, Date.UTC(y, m + 1, 0));
+      if (b > end) break;
+      spans.push([b, Math.round((e - b) / 864e5) + 1]);
+    }
+  } else for (let b = start; b <= end; b += bucket * 864e5)
+    spans.push([b, Math.min(bucket, Math.round((end - b) / 864e5) + 1)]);
+  for (const [b, days] of spans) {
     const vals = {}, counts = {};
     keys.forEach(k => {
       let sum = 0, n = 0;
@@ -1446,6 +1475,8 @@ function rngLabel(t, sel){
     "Aug","Sep","Oct","Nov","Dec"];
   if (sel === "week") return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()];
   if (sel === "month") return mon[d.getUTCMonth()] + " " + d.getUTCDate();
+  if (sel === "5y") return mon[d.getUTCMonth()] + " \u2019" +
+    String(d.getUTCFullYear()).slice(2);
   return mon[d.getUTCMonth()];
 }
 /* rng-pure-end */
@@ -1510,7 +1541,7 @@ function rngBars(id, res, series, opts={}){
   ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
   const step = res.sel === "week" ? 1 :
     res.sel === "month" ? Math.max(1, Math.ceil(pts.length / 5)) :
-    res.sel === "year" ? 8 : 4;
+    res.sel === "5y" ? 12 : res.sel === "year" ? 8 : 4;
   let lastLab = "";
   pts.forEach((p,i) => {
     const lab = rngLabel(p.t, res.sel);
@@ -1546,7 +1577,7 @@ function rngLines(id, res, series, opts={}){
         ctx.beginPath(); ctx.arc(X(i), Y(v), 3, 0, 7); ctx.fill(); }); }
   });
   ctx.fillStyle = "#5a6b7d"; ctx.textAlign = "center";
-  const step = res.sel === "week" ? 1 : res.sel === "month" ? 6 : res.sel === "year" ? 8 : 4;
+  const step = res.sel === "week" ? 1 : res.sel === "month" ? 6 : res.sel === "5y" ? 12 : res.sel === "year" ? 8 : 4;
   let lastLab = "";
   pts.forEach((p,i) => { const lab = rngLabel(p.t, res.sel);
     if (res.sel === "week" || i === pts.length - 1 ||
@@ -1706,14 +1737,18 @@ function drawExercise() {
   };
   daily("exCalChart", "cal", "#f5a623", 500, "500 cal", "cal / day");
   daily("exMinChart", "min", "#1f6fd6", 50, "50 min", "min / day");
-  // Weekly minutes: Week = daily bars; longer ranges = weekly totals.
+  // Weekly minutes: Week = daily, Month–Year = weekly totals,
+  // 5 Years = monthly totals (350/wk pace = ~1,517/mo).
   const sel = rngTabs("exWeekChart", "6m", drawExercise);
-  const weekly = sel !== "week";
-  const res = rngPoints(sel, entries, ["min"], "sum", weekly ? 7 : 1);
-  rngHeader("exWeekChart", fmtAvg(res.overall.min), weekly ? "min / week" : "min / day",
+  const monthly = sel === "5y", weekly = sel !== "week" && !monthly;
+  const res = rngPoints(sel, entries, ["min"], "sum",
+    monthly ? "month" : weekly ? 7 : 1);
+  rngHeader("exWeekChart", fmtAvg(res.overall.min),
+    monthly ? "min / month" : weekly ? "min / week" : "min / day",
     res.start, res.end);
   rngBars("exWeekChart", res, [{key:"min",color:"#0d8a43"}],
-    {target: weekly ? 350 : 50, targetLabel: weekly ? "350" : "50 min",
+    {target: monthly ? 1517 : weekly ? 350 : 50,
+     targetLabel: monthly ? "1,517" : weekly ? "350" : "50 min",
      valueLabels:true, empty:"No workouts in this range yet."});
 }
 const scoreQuality = v => v >= 90 ? "Excellent" : v >= 75 ? "Good" : v >= 60 ? "Fair" : "Low";
@@ -1918,6 +1953,15 @@ function renderSettings(rows) {
 }
 
 /* ---------- load ---------- */
+async function fetchChunked(sheet, cols, lastRow, chunk=700, firstRow=2) {
+  // History ranges (Exercise ~2,300 rows, Heart ~2,000) in parallel
+  // chunks so no single proxy call carries the whole history.
+  const ranges = [];
+  for (let r = firstRow; r <= lastRow; r += chunk)
+    ranges.push(`${sheet}!${cols[0]}${r}:${cols[1]}${Math.min(r + chunk - 1, lastRow)}`);
+  const parts = await Promise.all(ranges.map(rg => batchGet([rg]).then(([rows]) => rows)));
+  return parts.flat();
+}
 async function fetchDailyTail() {
   // Daily Summary is chronological ASCENDING from 2015 (~4,200 rows after
   // the Apple backfill) — A2:Q1200 only reached 2018, so every daily
@@ -1929,11 +1973,23 @@ async function fetchDailyTail() {
   if (!valid.length) return [];
   const descending = valid[0] > valid[valid.length - 1];
   if (descending) { const [rows] = await batchGet(["'Daily Summary'!A2:Q450"]); return rows; }
-  const cutoff = wtParseDate(todayDenver()) - 400 * 864e5;
+  const today = wtParseDate(todayDenver());
+  const cutoff = today - 400 * 864e5;
   let idx = ts.findIndex(t => t !== null && t >= cutoff);
   if (idx < 0) idx = Math.max(0, dates.length - 450);
   const startRow = 2 + idx, endRow = startRow + 500;
   const [rows] = await batchGet([`'Daily Summary'!A${startRow}:Q${endRow}`]);
+  // Weight 5 Years: older history as slim A:B rows (date + weight),
+  // merged in; food charts only read logged/recent rows, so the slim
+  // rows (calories blank) never pollute their averages.
+  const wtCut = today - 1830 * 864e5;
+  let wIdx = ts.findIndex(t => t !== null && t >= wtCut);
+  if (wIdx >= 0 && 2 + wIdx < startRow) {
+    const slim = await fetchChunked("'Daily Summary'", ["A","B"],
+      startRow - 1, 700, 2 + wIdx);
+    const seen = new Set(rows.map(r => String(r && r[0])));
+    return [...slim.filter(r => r && r[0] && !seen.has(String(r[0]))), ...rows];
+  }
   return rows;
 }
 async function load() {
@@ -1963,12 +2019,12 @@ async function load() {
   };
   const jobs = [
     fetchDailyTail().then(rows => { dailyRows = rows; redrawActive(); }),
-    batchGet(["'Exercise Log'!A2:L700"]).then(([rows]) =>
+    fetchChunked("'Exercise Log'", ["A","H"], 2401).then(rows =>
       safeDraw("renderExercise", () => renderExercise(rows))),
-    batchGet(["Sleep!A2:T450"]).then(([rows]) => {
+    fetchChunked("Sleep", ["A","T"], 851, 450).then(rows => {
       safeDraw("renderSleep", () => renderSleep(rows));
       safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows)); }),
-    batchGet(["'Heart Rate'!A2:G450"]).then(([rows]) => {
+    fetchChunked("'Heart Rate'", ["A","G"], 2101).then(rows => {
       safeDraw("renderHeart", () => renderHeart(rows));
       safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows)); }),
   ];
