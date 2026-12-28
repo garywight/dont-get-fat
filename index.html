@@ -210,7 +210,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v73 goal-left</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v74 steps</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -296,6 +296,8 @@ canvas.mini{height:180px}
 <p class="mut legend"><span style="color:#f5a623">■</span> Calories per day &nbsp;┄ 500 cal target &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Minutes</h2><div class="rngTabs" data-chart="exMinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exMinChartAvg">—</span> <small id="exMinChartAvgUnit"></small></div><div class="rngRange" id="exMinChartRange"></div><canvas id="exMinChart"></canvas>
 <p class="mut legend"><span style="color:#1f6fd6">■</span> Minutes per day &nbsp;┄ 50 min target &nbsp;▲ = outlier clipped</p></div>
+<div class="card"><h2 class="centerH">Steps</h2><div class="rngTabs" data-chart="stepsChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="stepsChartAvg">—</span> <small id="stepsChartAvgUnit"></small></div><div class="rngRange" id="stepsChartRange"></div><canvas id="stepsChart"></canvas>
+<p class="mut legend"><span style="color:#0e7c86">■</span> Steps per day (Apple Watch/phone, CASE inputs) &nbsp;┄ <span id="stepsGoalLegend">7,500</span> goal &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2 class="centerH">Weekly minutes</h2><div class="rngTabs" data-chart="exWeekChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="exWeekChartAvg">—</span> <small id="exWeekChartAvgUnit"></small></div><div class="rngRange" id="exWeekChartRange"></div><canvas id="exWeekChart" class="mini"></canvas>
 <p class="mut legend"><span style="color:#0d8a43">■</span> Minutes per 7 days &nbsp;┄ 350 min/week pace &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Recent workouts</h2><div id="exerciseList"></div></div>
@@ -343,7 +345,7 @@ const CONFIG = {
 };
 const SECTIONS = {Breakfast:[5,12],Lunch:[16,23],Dinner:[27,34],Snacks:[38,45]};
 let token = null, tokenExp = 0, library = [], helperRows = [], dailyRows = [], sleepRows = [], heartRows = [], exerciseRows = [];
-let diaryRows = [], todayRows = [], logRows = [], stateStale = false;
+let diaryRows = [], todayRows = [], logRows = [], stateStale = false, settingsRows = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1672,7 +1674,8 @@ function dailyEntries(){
   // I fiber J sugar K sodium L caffeine M first N exMin O mi P exCal Q net
   return (dailyRows || []).map(r => ({t: wtParseDate(r && r[0]),
     logged: num(r && r[4]) > 0,
-    vals: {cal:num(r&&r[4]), protein:num(r&&r[5]), carbs:num(r&&r[6]), fat:num(r&&r[7]),
+    vals: {steps:(num(r&&r[3]) > 0 ? num(r&&r[3]) : null),
+      cal:num(r&&r[4]), protein:num(r&&r[5]), carbs:num(r&&r[6]), fat:num(r&&r[7]),
       fiber:num(r&&r[8]), sugar:num(r&&r[9]), caff:num(r&&r[11]),
       exMin:num(r&&r[13]), exCal:num(r&&r[15]), net:num(r&&r[16])}}))
     .filter(e => e.t !== null);
@@ -1822,6 +1825,23 @@ function drawExercise() {
   };
   daily("exCalChart", "cal", "#f5a623", 500, "500 cal", "cal / day");
   daily("exMinChart", "min", "#1f6fd6", 50, "50 min", "min / day");
+  // Steps: Daily Summary D (Apple export history; CASE inputs daily
+  // from Apple Watch/phone). Goal from Settings "Steps goal" row
+  // (7,500 = toward top of Gary's average: last-year mean ~6,100,
+  // 75th pct ~7,400), editable in Settings tab. presentAvg so days
+  // with no step data don't drag the average to zero.
+  {
+    const goalRow = (settingsRows || []).find(r => r && /^Steps goal/i.test(r[0] || ""));
+    const goal = goalRow && num(goalRow[1]) > 0 ? num(goalRow[1]) : 7500;
+    const lg = $("stepsGoalLegend");
+    if (lg) lg.textContent = goal.toLocaleString();
+    const sel = rngTabs("stepsChart", "month", drawExercise);
+    const res = rngPoints(sel, dailyEntries(), ["steps"], "presentAvg");
+    rngHeader("stepsChart", fmtAvg(res.overall.steps), "steps / day", res.start, res.end);
+    rngBars("stepsChart", res, [{key:"steps", color:"#0e7c86"}],
+      {target:goal, targetLabel:goal.toLocaleString(), capMax:15000,
+       valueLabels:true, empty:"No step data in this range yet."});
+  }
   // Weekly minutes: Week = daily, Month–Year = weekly totals.
   const sel = rngTabs("exWeekChart", "6m", drawExercise);
   const weekly = sel !== "week";
@@ -2082,7 +2102,7 @@ async function load() {
   calByDay = null; renderCalendar(); fetchFoodHistory();
   helperRows = helper.filter(r => r[0]);
   renderLibrary($("libSearch").value);
-  renderSettings(settings);
+  settingsRows = settings; renderSettings(settings);
   const redrawActive = () => {
     if ($("tab-charts").classList.contains("active")) safeDraw("charts", drawCharts);
     if ($("tab-exercise").classList.contains("active")) safeDraw("exercise", drawExercise);
