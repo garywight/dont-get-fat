@@ -128,7 +128,7 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
    v79 stacked a still <img> under the live video = two viewers. */
 #bcOverlay{position:fixed;inset:0;z-index:200;background:#000;display:flex;
  flex-direction:column;overscroll-behavior:contain}
-#bcOverlay[hidden]{display:none}
+#bcOverlay[hidden],.bcControls[hidden],.bcZoom[hidden]{display:none}
 .bcTop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
  background:var(--navy);color:#fff}
 .bcTop h2{flex:1;margin:0;color:#fff;font-size:17px}
@@ -155,8 +155,7 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
  font-family:Archivo,sans-serif;font-weight:700;border-radius:12px;padding:13px 14px;cursor:pointer;font-size:16px}
 @media(max-width:560px){.bcControls{grid-template-columns:1fr auto}.bcControls .bcFile{grid-column:1/-1}}
 .bcRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
-.bcRow3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px}
-@media(max-width:560px){.bcRow3{grid-template-columns:1fr 1fr}.bcRow3 button{grid-column:1/-1}}
+.bcRow3{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
 body.bcOpen{overflow:hidden}
 table{width:100%;border-collapse:collapse;font-size:15px}
 .libTable{table-layout:fixed}
@@ -266,7 +265,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v82 ios-scanner</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v83 scanner-result</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -404,7 +403,7 @@ canvas.mini{height:180px}
 <div class="bcView"><video id="bcVideo" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video><canvas id="bcCanvas" hidden></canvas><div class="bcAim" aria-hidden="true"></div></div>
 <div class="bcPanel">
 <p id="bcStatus">Point the camera at a barcode…</p>
-<div class="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcSwitch" type="button" hidden>🔄 Camera</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
+<div class="bcControls" id="bcControls"><button id="bcSnap" type="button">📸 Snap photo</button><button id="bcSwitch" type="button" hidden>🔄 Camera</button><button id="bcTorch" type="button" hidden>🔦 Torch</button><label class="bcFile">Upload photo<input id="bcFile" type="file" accept="image/*" capture="environment" hidden></label></div>
 <div class="bcZoom" id="bcZoomRow" hidden><span>Zoom</span><input id="bcZoom" type="range" aria-label="Camera zoom"></div>
 <p id="bcDiag"></p>
 <div class="bcRow"><input id="bcManual" type="text" inputmode="numeric" autocomplete="off" placeholder="…or type the barcode number" aria-label="Barcode number"><button id="bcLookup" type="button">Look up</button></div>
@@ -2415,8 +2414,16 @@ async function barcodeLookup(code) {
     "for it in Open Food Facts or USDA. Type the food name instead, or " +
     "tell TARS and he'll add it.");
 }
+function setBcResultState(on) {
+  // Once a barcode reads, Snap/Upload (and camera/zoom) leave the
+  // screen — the result is the only job left. Restored if lookup
+  // fails so Gary can retry, and on each fresh scanner open.
+  const c = $("bcControls"); if (c) c.hidden = !!on;
+  const z = $("bcZoomRow"); if (z && on) z.hidden = true;
+}
 function showBarcodeResult(item) {
   bcItem = item;
+  setBcResultState(true);
   $("bcResult").innerHTML =
     `<div class="masterRow"><div class="grow"><b>${esc(item.name)}</b>` +
     `<span class="srcTag${item.source === "OFF" ? " off" : ""}">` +
@@ -2425,23 +2432,26 @@ function showBarcodeResult(item) {
     `<div class="bcRow3"><select id="bcMeal" aria-label="Meal">` +
     Object.keys(SECTIONS).map(m =>
       `<option${m === bcMealTarget ? " selected" : ""}>${m}</option>`).join("") +
-    `</select><button id="bcImportOnly" style="background:var(--blue)">Import only</button>` +
-    `<button id="bcImportAdd">Import + add</button></div>` +
-    `<p class="mut" id="bcDone"></p>`;
-  $("bcImportOnly").onclick = async () => {
-    try { const lib = await importMaster(bcItem);
-      $("bcDone").textContent = `✓ ${lib[0]} in Your Food Library.`;
-    } catch (e) { $("bcDone").textContent = "Import failed: " + e.message; }
+    `</select><button id="bcAddMeal">Add to ${bcMealTarget}</button></div>` +
+    `<p class="mut" id="bcDone">Adds to Your Food Library and to the meal.</p>`;
+  // One action: it's food he's eating, so import to the Library AND
+  // add to the meal — no separate Import / Import + add choice.
+  $("bcMeal").onchange = () => {
+    $("bcAddMeal").textContent = "Add to " + $("bcMeal").value;
   };
-  $("bcImportAdd").onclick = async () => {
-    const meal = $("bcMeal").value;
+  $("bcAddMeal").onclick = async () => {
+    const meal = $("bcMeal").value, btn = $("bcAddMeal");
+    btn.disabled = true; btn.textContent = "Adding…";
     try {
       const lib = await importMaster(bcItem);
       addDrafts[meal] = {food: lib[0], qty: "1", unit: "serving"};
       renderDiary(diaryRows);
       stopBarcode();
       await addFood(meal);
-    } catch (e) { $("bcDone").textContent = "Add failed: " + e.message; }
+    } catch (e) {
+      btn.disabled = false; btn.textContent = "Add to " + meal;
+      $("bcDone").textContent = "Add failed: " + e.message;
+    }
   };
 }
 function freezeFrame() {
@@ -2460,6 +2470,7 @@ async function handleBarcode(code) {
   const digits = String(code || "").replace(/\D/g, "");
   freezeFrame();
   stopCamera();
+  setBcResultState(true);
   $("bcManual").value = digits;
   $("bcStatus").textContent = "Got it — looking up " + digits + "…";
   if (navigator.vibrate) navigator.vibrate(60);
@@ -2467,7 +2478,10 @@ async function handleBarcode(code) {
     const item = await barcodeLookup(digits);
     $("bcStatus").textContent = "Found it:";
     showBarcodeResult(item);
-  } catch (e) { $("bcStatus").textContent = e.message; }
+  } catch (e) {
+    setBcResultState(false);
+    $("bcStatus").textContent = e.message;
+  }
 }
 function stopCamera() {
   if (bcStop) { try { bcStop(); } catch (e) {} bcStop = null; }
@@ -2720,6 +2734,7 @@ async function startBarcode(meal) {
   $("bcOverlay").hidden = false;
   document.body.classList.add("bcOpen");
   $("bcResult").innerHTML = "";
+  setBcResultState(false);
   $("bcManual").value = "";
   $("bcDiag").textContent = "";
   const cv = $("bcCanvas"); cv.hidden = true; cv.classList.remove("frozen");
