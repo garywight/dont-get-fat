@@ -300,8 +300,8 @@ canvas.mini{height:180px}
 </style>
 </head>
 <body>
-<header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v106 night-kpi</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<header><img src="icon-512.png" alt=""><h1 id="appTitle">Don't Get Fat!</h1>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v107 youre-fat</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -817,6 +817,11 @@ function renderToday(diary, today) {
   const remaining = Math.round(t - eaten); // computed here: sheet "left" clamps at 0
   const over = remaining < 0;
   $("calLabel").textContent = over ? "Calories over today" : "Calories left today";
+  $("calLabel").style.color = over ? "var(--bad)" : "";
+  const titleEl = $("appTitle");
+  if (titleEl) { titleEl.textContent = over ? "You're Fat!" : "Don't Get Fat!";
+           titleEl.style.color = over ? "#ff6b5e" : ""; }
+  document.title = over ? "You're Fat!" : "Don't Get Fat!";
   $("cal").className = "hero" + (over ? " over" : "");
   $("cal").textContent = Math.abs(remaining).toLocaleString();
   $("calSub").innerHTML = `<b>${eaten.toLocaleString()}</b> eaten of <b>${t.toLocaleString()}</b> cal target`;
