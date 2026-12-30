@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v100 sleep-lines</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v101 snappy</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -540,6 +540,8 @@ async function reloadDiary() {
   const [diary, today, log] = await batchGet(
     ["'Food Diary'!A1:H46", "Today!A8:F24", "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
+  try { localStorage.setItem("dgf_core_cache", JSON.stringify(
+    {diary, today, at: Date.now()})); } catch(e) {}
   renderToday(diary, today); renderDiary(diary);
   $("updatedAt").textContent = "Updated " +
     new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
@@ -3272,17 +3274,19 @@ async function load() {
   // proxy/timeout blanking everything, and one failure must not kill all.
   const [diary, today, lib, kpi, helper, settings, log] =
     await batchGet([
-      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T1000",
+      "'Food Diary'!A1:H46", "Today!A8:F24", "'Food Library'!A2:T400",
       "Charts!A3:M5", "Charts!AC2:AN11", "Settings!A2:C20",
       "'Food Log'!D2:Q80"]);
   diaryRows = diary; todayRows = today; logRows = log; stateStale = false;
+  try { localStorage.setItem("dgf_core_cache", JSON.stringify(
+    {diary, today, at: Date.now()})); } catch(e) {}
   library = lib.filter(r => r[0]);
   libraryNextRow = lib.length + 2; // first blank Library row (A2 start)
   $("libraryList").innerHTML = library.map(r =>
     `<option value="${esc(r[0])}">`).join("");
   renderToday(diary, today);
   renderDiary(diary);
-  calByDay = null; renderCalendar(); fetchFoodHistory();
+  calByDay = null; renderCalendar(); setTimeout(fetchFoodHistory, 2500);
   helperRows = helper.filter(r => r[0]);
   renderLibrary($("libSearch").value);
   settingsRows = settings; renderSettings(settings);
@@ -3306,7 +3310,8 @@ async function load() {
   ];
   safeDraw("kpis", () => renderKpis(kpi, sleepRows, helper, heartRows));
   redrawActive();
-  const settled = await Promise.allSettled(jobs);
+  const settled = await new Promise(res => setTimeout(() =>
+    Promise.allSettled(jobs).then(res), 600));
   settled.forEach(r => { if (r.status === "rejected") console.error("history load", r.reason); });
   redrawActive();
   $("updatedAt").textContent = "Updated " +
@@ -3452,6 +3457,12 @@ async function enterApp() {
   $("signin").hidden = true; $("app").hidden = false; $("refreshBtn").hidden = false;
   restoreTab(); // stay on the tab Gary left, across refresh/reopen/sign-in
   $("status").textContent = "";
+  // Instant paint from last core snapshot; fresh data replaces it below.
+  try { const c = JSON.parse(localStorage.getItem("dgf_core_cache") || "null");
+    if (c && Date.now() - c.at < 12*3600*1000) {
+      diaryRows = c.diary; todayRows = c.today;
+      renderToday(c.diary, c.today); renderDiary(c.diary);
+    } } catch(e) {}
   try { await load(); } catch(e) {
     if (proxyConfig()) { $("signin").hidden = false; $("app").hidden = true;
       $("refreshBtn").hidden = true;
