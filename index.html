@@ -301,7 +301,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v105 night-charts</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v106 night-kpi</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -368,7 +368,7 @@ canvas.mini{height:180px}
 <div class="wtRange" id="wtRangeLbl"></div>
 <canvas id="wtChart"></canvas><p class="wtDelta" id="wtChartDelta"></p><p class="mut legend">┄ Goal: 175 lbs</p></div>
 <div class="card"><h2>Calories in vs Net</h2><div class="rngTabs" data-chart="calChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="calChartAvg">—</span> <small id="calChartAvgUnit"></small></div><div class="rngRange" id="calChartRange"></div><canvas id="calChart"></canvas>
-<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#0d2a4a">■</span> Net &nbsp;┄ Goal: 1,950 cal/day &nbsp;▲ = outlier clipped</p></div>
+<p class="mut"><span style="color:#1f6fd6">■</span> Calories in &nbsp;<span style="color:#8ec9ff">■</span> Net &nbsp;┄ Goal: 1,950 cal/day &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Macros (g)</h2><div class="rngTabs" data-chart="macroChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="macroChartAvg">—</span> <small id="macroChartAvgUnit"></small></div><div class="rngRange" id="macroChartRange"></div><canvas id="macroChart"></canvas>
 <p class="mut"><span style="color:#1f6fd6">■</span> Protein &nbsp;<span style="color:#f5a623">■</span> Carbs &nbsp;<span style="color:#0d8a43">■</span> Fat &nbsp;▲ = outlier clipped</p></div>
 <div class="card"><h2>Protein (g)</h2><div class="rngTabs" data-chart="proteinChart" role="tablist"><button type="button" data-rng="week">Week</button><button type="button" data-rng="month">Month</button><button type="button" data-rng="6m">6 Months</button><button type="button" data-rng="year">Year</button></div><div class="rngAvgLbl">Average</div><div class="rngAvg"><span id="proteinChartAvg">—</span> <small id="proteinChartAvgUnit"></small></div><div class="rngRange" id="proteinChartRange"></div><canvas id="proteinChart"></canvas>
@@ -1256,7 +1256,9 @@ function renderKpis(kpi, sleep=[], helper=[], heart=[]) {
   const [labels=[], values=[], subs=[]] = kpi;
   // One distinct hue per tile (in Gary's tile order below): blue, magenta,
   // burnt orange, crimson, green, purple, brown, navy, teal — only one green.
-  const colors = ["#1668c4","#a21c7a","#c75b12","#c0392b","#0d8a43","#7b3fa0","#8a5a2b","#0d2a4a","#0e7c86"];
+  const colors = isDark()
+    ? ["#5db2ff","#ff7ac8","#ffa04d","#ff6b5e","#2ecc71","#c792ea","#e0a458","#8ec9ff","#2dd4d4"]
+    : ["#1668c4","#a21c7a","#c75b12","#c0392b","#0d8a43","#7b3fa0","#8a5a2b","#0d2a4a","#0e7c86"];
   const shortL = ["Avg calories","Avg protein","Avg caffeine","Day Streak",
     "Latest weight","Avg weight 10d","Exercise avg"];
   const shortD = ["7d · Target 1,950","g/day · 7 logged","mg/day · 7 logged",
@@ -1501,7 +1503,7 @@ function drawWeight(){
     deltaEl.style.color = diff < 0 ? "#0d8a43" :
       diff > 0 ? "#c0392b" : "#5a6b7d";
   } else deltaEl.textContent = "";
-  if (points.length <= 40) { ctx.fillStyle = "#0d2a4a";
+  if (points.length <= 40) { ctx.fillStyle = isDark() ? "#e8f0f8" : "#0d2a4a";
     points.forEach(d => { ctx.beginPath();
       ctx.arc(X(d.t),clampY(d.v),3,0,7); ctx.fill(); }); }
   targetLine(ctx,w,padL,padR,Y,WT_GOAL);
@@ -1730,7 +1732,7 @@ function rngBars(id, res, series, opts={}){
       }
     });
     if (opts.valueLabels && pts.length <= 14 && totals[i] > 0 && totals[i] <= max) {
-      ctx.fillStyle = "#0d2a4a"; ctx.textAlign = "center";
+      ctx.fillStyle = isDark() ? "#e8f0f8" : "#0d2a4a"; ctx.textAlign = "center";
       ctx.fillText(Math.round(totals[i]).toLocaleString(), padL + i*bw + bw/2, Y(Math.min(max, totals[i])) - 4);
       ctx.textAlign = "left";
     }
@@ -1818,7 +1820,7 @@ function drawCharts(){
     rngBars(id, res, series, opts);
   };
   chart("calChart", ["cal","net"],
-    [{key:"cal",color:"#1f6fd6"},{key:"net",color:"#0d2a4a"}],
+    [{key:"cal",color:"#1f6fd6"},{key:"net",color:isDark()?"#8ec9ff":"#0d2a4a"}],
     {target:1950,targetLabel:"1,950",capMax:3500}, "cal", "cal in / logged day");
   chart("macroChart", ["protein","carbs","fat"],
     [{key:"protein",color:"#1f6fd6"},{key:"carbs",color:"#f5a623"},
@@ -1926,7 +1928,7 @@ function exBars(id, vals, labels, color, target, targetLabel) {
     const x = padL + i*bw + Math.max(2, bw*0.14), bwid = Math.max(bw*0.72, 2);
     if (v > 0) {
       ctx.fillStyle = color; ctx.fillRect(x, Y(v), bwid, Y(0) - Y(v));
-      ctx.fillStyle = "#0d2a4a"; ctx.textAlign = "center";
+      ctx.fillStyle = isDark() ? "#e8f0f8" : "#0d2a4a"; ctx.textAlign = "center";
       ctx.fillText(Math.round(v).toLocaleString(), x + bwid/2, Y(v) - 4);
       ctx.textAlign = "left";
     }
