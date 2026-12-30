@@ -270,7 +270,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1>Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v101 snappy</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v102 instant-entry</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -1048,7 +1048,7 @@ function renderDiary(diary) {
       await syncQtyToLog(inp.dataset.meal, inp.dataset.food, oldQty, newQty,
         +inp.dataset.row);
       say(`✓ Saved ${inp.dataset.food}: ${oldQty} → ${newQty}`, "ok");
-      await reloadDiary();
+      reloadDiary().catch(() => {});
     } catch(e) {
       stateStale = true;
       say("Save failed: " + String(e.message).slice(0,180), "err");
@@ -1209,7 +1209,7 @@ async function deleteFood(btn) {
     if (todayRows.length > 1 && logRow === todayRows[todayRows.length-1].row)
       reqs.push(bottomBorderReq(logRow - 1, true));
   }
-  try { await structural(reqs); await reloadDiary(); }
+  try { await structural(reqs); reloadDiary().catch(() => {}); }
   catch(e) { stateStale = true; reloadDiary().catch(() => {}); throw e; }
 }
 function loggingStreak(entries, todayT) {
@@ -3369,7 +3369,7 @@ async function addFood(meal) {
     delete addDrafts[meal];
     if (!lib) alert(`Added ${food} to the Diary only — it is not in the Food Library, so no Food Log row was created. Tell TARS to add it.`);
     say(`✓ Added ${name} (${fmtAmt(enteredQty)} ${UNIT_LABEL[enteredUnit] || enteredUnit}) to ${meal}`, "ok");
-    await reloadDiary(); // partial: Diary + Today + cached Log, one call
+    reloadDiary().catch(() => {}); // background reconcile, entry already shown
   } catch(e) {
     stateStale = true;
     say("Add failed: " + String(e.message).slice(0,180), "err");
