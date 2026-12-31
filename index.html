@@ -98,9 +98,14 @@ input,select,textarea{font-size:16px;padding:10px;border:1px solid var(--line);b
 @media(prefers-color-scheme:dark){#noMoreMsg{background:linear-gradient(160deg,#123524,#0e2a1c);color:#7ee2a8}
  #noMoreMsg.over{background:linear-gradient(160deg,#3a1714,#2c100e);color:#ff9d94}}
 .confetti{position:fixed;top:-12px;width:10px;height:16px;z-index:60;pointer-events:none;border-radius:2px}
-.diaryTotal{text-align:center;padding:14px 12px}
+.diaryTotal{display:flex;padding:14px 12px}
+.diaryTotal .half{flex:1;text-align:center}
+.diaryTotal .half+.half{border-left:1px solid var(--line)}
 .diaryTotal .lbl{font-family:Archivo,sans-serif;text-transform:uppercase;letter-spacing:.8px;font-size:12px;color:var(--mut);font-weight:700}
 .diaryTotal .num{font-family:Archivo,sans-serif;font-size:30px;font-weight:800;color:var(--navy);line-height:1.15;font-variant-numeric:tabular-nums}
+.diaryTotal .num.left{color:#0d8a43}
+.diaryTotal .num.over{color:var(--bad)}
+@media(prefers-color-scheme:dark){.diaryTotal .num.left{color:#3ddc84}}
 .mealCard{padding:14px 12px}
 .mealHead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .mealHead .pill{min-width:88px;text-align:center;margin-left:0;white-space:nowrap;
@@ -328,7 +333,7 @@ canvas.mini{height:180px}
 </head>
 <body>
 <header><img src="icon-512.png" alt=""><h1 id="appTitle">Don't Get Fat!</h1>
-<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v117 diary-blank-guard</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
+<button id="refreshBtn" hidden>Refresh</button><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mut" style="color:#cfe0f2;font-size:12px">v118 diary-cal-left</span><span id="updatedAt" style="color:#cfe0f2;font-size:11px;min-height:13px"></span></div></header>
 <main>
 <div id="signin" class="card">
 <p>Sign in with the Google account that owns your tracker sheet.</p>
@@ -375,7 +380,7 @@ canvas.mini{height:180px}
 <span class="nmSub" id="nmSub" style="display:block"></span></span>
 </button>
 <div id="noMoreMsg"></div>
-<div class="card diaryTotal"><div class="lbl">Calories consumed today</div><div class="num" id="diaryTotal">—</div></div>
+<div class="card diaryTotal"><div class="half"><div class="lbl">Calories consumed</div><div class="num" id="diaryTotal">—</div></div><div class="half"><div class="lbl" id="diaryLeftLbl">Calories left</div><div class="num left" id="diaryLeft">—</div></div></div>
 <datalist id="libraryList"></datalist>
 <div id="meals"></div>
 <div class="card" id="calCard">
@@ -1147,6 +1152,14 @@ function refreshMealAdd(meal, resetPortion) {
 function renderDiary(diary) {
   const eaten = num(diary[1]?.[1] ?? 0);
   $("diaryTotal").textContent = eaten.toLocaleString() + " cal";
+  const dTarget = num(diary[1]?.[2]) || 1950;
+  const dLeft = Math.round(dTarget - eaten);
+  const leftEl = $("diaryLeft");
+  if (leftEl) {
+    leftEl.textContent = Math.abs(dLeft).toLocaleString() + " cal";
+    leftEl.className = "num " + (dLeft < 0 ? "over" : "left");
+    $("diaryLeftLbl").textContent = dLeft < 0 ? "You're Fat! Over by" : "Calories left";
+  }
   $("meals").innerHTML = Object.entries(SECTIONS).map(([meal,[a,b]]) => {
     const items = [];
     for (let r=a; r<=b; r++) { const row = diary[r-1];
